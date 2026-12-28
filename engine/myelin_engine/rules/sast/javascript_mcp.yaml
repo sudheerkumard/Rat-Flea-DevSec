@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for JavaScript and TypeScript: MCP endpoints. Original work: not derived from the
+# semgrep-rules registry.
+rules:
+  - id: nervve.js.mcp-route-missing-middleware
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      An MCP route is registered with only a handler, while another MCP route on the same router is registered with
+      middleware in front of its handler. MCP servers commonly use one endpoint to open the session (for example /sse or
+      /mcp) and a second one to receive tool calls (for example /messages); if only the first is protected, anyone who
+      can reach the server can call its tools directly. Put the same authentication middleware on every MCP route, or
+      apply it to the whole router with use().
+    metadata: {cwe: "CWE-306", owasp: "A07:2021", confidence: medium, category: authentication}
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              $R.$M2("$P2", $MW, $H2, ...);
+              ...
+          - pattern-inside: |
+              $R.$M("$P", $H);
+              ...
+              $R.$M2("$P2", $MW, $H2, ...);
+      - metavariable-regex:
+          metavariable: $P2
+          regex: (?i)(^|/)(mcp|sse)\b
+      - pattern: $R.$M("$P", $H)
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^(get|post|put|delete|patch|all)$
+      - metavariable-regex:
+          metavariable: $P
+          regex: (?i)(^|/)(mcp|sse|messages?)\b

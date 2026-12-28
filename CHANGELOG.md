@@ -6,6 +6,28 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+### Added
+- **Secrets hidden from log masking.** `NM-CICD-023` (high) reports a workflow step that pipes a secret through base64,
+  xxd, od, hexdump, rev or a similar encoder and prints or saves the result. Log masking only hides the literal value, so
+  an encoded copy appears in clear text in the run log, the step summary or an artifact. Decoding a secret into a file and
+  capturing an encoded value in a variable are not reported.
+- **Secrets reachable from any branch.** `NM-CICD-024` (medium) reports a job that reads repository secrets in a workflow
+  that runs on a push to any branch, with no environment and no branch condition. Anyone who can push a branch can change
+  the workflow on that branch and read those secrets without a pull request.
+- **MCP routes without authentication.** New code rules for Go and for JavaScript/TypeScript report an MCP route
+  (for example `/mcp_message` or `/messages`) registered with only a handler when another MCP route on the same router has
+  middleware in front of it, so the tool-call endpoint can be reached without signing in. Each rule has labelled
+  positive and negative samples; they have not yet been measured for false positives on large real-world projects.
+
+### Changed
+- Opengrep 1.33.1 and Checkov 3.4.15 in the container images.
+- Offline licence database refreshed.
+
+### Security
+- The bundled malicious-package list now includes npm packages from a December 2026 campaign that hid a Windows
+  remote-access trojan in an SVG image, two more malicious npm releases, and the campaign's servers as repository
+  indicators (`NM-SUP-001`, `NM-SUP-010`).
+
 ## [1.10.0] - 2026-11-29
 
 ### Highlights

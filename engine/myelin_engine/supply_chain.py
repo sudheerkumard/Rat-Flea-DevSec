@@ -110,12 +110,18 @@ MALICIOUS_VERSIONS = {
     ("npm", "axios", "0.30.4"): "Release published with a hijacked maintainer account that pulled a remote-access dropper (March 2026).",
     ("npm", "plain-crypto-js", "4.2.1"): "Pre-staged dropper pulled in by the hijacked axios releases; postinstall installs a remote-access trojan (March 2026).",
     ("pypi", "torchtriton", "*"): "torchtriton on PyPI shadowed the PyTorch nightly dependency and exfiltrated host data (December 2022).",
+    **{("npm", n, "*"): "Package from a single-purpose publisher that hides an encrypted Windows remote-access trojan in an SVG "
+                        "image and decodes it at run time (December 2026)."
+       for n in ("raster-svg", "raster-decode", "raster-run")},
+    ("npm", "epismo", "1.42.0"): "Release reported as malicious (MAL-2026-22359) and removed from the registry (December 2026).",
+    ("npm", "@expofp/floorplan", "3.73.0"): "Release reported as malicious by the OpenSSF malicious-package feed (December 2026).",
 }
 # Workflow / file indicators of the Shai-Hulud family of npm/PyPI worms and similar secret-exfiltration campaigns.
 IOC_FILENAME = re.compile(r"(?i)^\.github/workflows/shai-hulud[\w.-]*\.ya?ml$")
 IOC_TEXT = [
     (re.compile(r"webhook\.site/bb8ca5f6-4175-45d2-b042-fc9ebb8170b7"), "Shai-Hulud exfiltration endpoint"),
     (re.compile(r"(?i)\bgit-tanstack\.com\b"), "Mini Shai-Hulud command-and-control domain"),
+    (re.compile(r"(?i)\b(breakingxz|artxz)\.lat\b"), "SVG-hidden remote-access trojan key and command server (December 2026)"),
 ]
 SECRETS_DUMP = re.compile(r"\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}")
 NET_SEND = re.compile(r"(?i)\b(curl|wget|Invoke-WebRequest|iwr|nc)\b|https?://")

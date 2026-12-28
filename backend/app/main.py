@@ -1822,7 +1822,7 @@ def licence_policy_report(repo: str | None = None, c: Ctx = Depends(ctx("finding
 
 # ─── supply-chain defence, repository posture, cryptography (CBOM / PQC), EU CRA ──────────────────────────────────
 CI_HARDENING = {"NM-CICD-001", "NM-CICD-013", "NM-CICD-014", "NM-CICD-015", "NM-CICD-016", "NM-CICD-017", "NM-CICD-018",
-                "NM-CICD-019", "NM-CICD-020", "NM-CICD-021", "NM-CICD-022", "NM-AI-023", "NM-AI-031", "NM-AI-033"}
+                "NM-CICD-019", "NM-CICD-020", "NM-CICD-021", "NM-CICD-022", "NM-CICD-023", "NM-CICD-024", "NM-AI-023", "NM-AI-031", "NM-AI-033"}
 
 
 def _public_sbom(doc):

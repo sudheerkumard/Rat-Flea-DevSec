@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Go: MCP endpoints. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.go.mcp-route-missing-middleware
+    languages: [go]
+    severity: ERROR
+    message: >-
+      An MCP route is registered with only a handler, while another MCP route on the same router in the same function is registered with
+      middleware in front of its handler. MCP servers commonly use one endpoint to open the session and a second one to
+      receive tool calls; if only the first is protected, anyone who can reach the server can call its tools directly.
+      Register every MCP route behind the same authentication middleware, or put them in a router group that applies it.
+    metadata: {cwe: "CWE-306", owasp: "A07:2021", confidence: medium, category: authentication}
+    patterns:
+      - pattern-inside: |
+          func $F(...) {
+            ...
+            $R.$M2("$P2", $MW, $H2, ...)
+            ...
+          }
+      - metavariable-regex:
+          metavariable: $P2
+          regex: (?i)(^|/)mcp
+      - pattern: $R.$M("$P", $H)
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^(GET|POST|PUT|DELETE|PATCH|Any|Handle|HandleFunc|Get|Post)$
+      - metavariable-regex:
+          metavariable: $P
+          regex: (?i)(^|/)mcp

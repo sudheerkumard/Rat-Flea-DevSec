@@ -75,12 +75,62 @@ RULES = {
                     "`allow-unsafe-pr-checkout: true`, and do not run `gh pr checkout` or fetch `refs/pull/*` in "
                     "pull_request_target, issue_comment or workflow_run jobs: the checkout action's safety check does not "
                     "cover these, and the fetched code runs with the workflow's secrets and write token."),
+    "NM-CICD-023": ("Secret encoded before it is printed or saved, which defeats log masking", "high", "CICD-SEC-6",
+                    "Do not pipe a secret through base64, xxd, od, hexdump, rev or similar unless the result is captured in a "
+                    "variable and passed straight to the tool that needs it. Log masking only hides the literal value, so an "
+                    "encoded copy appears in clear text in the run log, the step summary or an uploaded artifact. Rotate any "
+                    "secret that has been printed this way."),
+    "NM-CICD-024": ("Secrets available to workflow runs from any pushed branch", "medium", "CICD-SEC-6",
+                    "Anyone who can push a branch can change this workflow on that branch and read the secrets the job uses, "
+                    "without a pull request or review. Limit `on: push` to protected branches or tags, add a job condition "
+                    "on `github.ref`, or move the secrets into an environment that only protected branches can use."),
 }
 UNTRUSTED_TRIGGERS = {"pull_request_target", "issue_comment", "issues", "discussion", "discussion_comment", "workflow_run",
                       "pull_request_review_comment"}
 PR_FETCH_RE = re.compile(r"\bgh\s+pr\s+checkout\b|\bgit\s+(fetch|pull)\b[^\n]*\b(refs/)?pull/(\$\{\{[^}]*\}\}|[^\s/]+)/(head|merge)\b")
 INSTALL_RE = re.compile(r"\b(npm\s+(install|i|ci)|yarn(\s+install)?|pnpm\s+(install|i)|bun\s+install)\b(?![^\n]*--ignore-scripts)")
 SECRET_REF_RE = re.compile(r"\$\{\{\s*secrets\.(?!GITHUB_TOKEN\b)\w+|NODE_AUTH_TOKEN|NPM_TOKEN")
+SECRET_EXPR_RE = re.compile(r"\$\{\{\s*secrets\.(?!GITHUB_TOKEN\b)(\w+)\s*\}\}")
+# An encoder at the end of a pipe. Decoding (base64 -d) is the usual, safe use, so it is excluded.
+ENCODE_PIPE_RE = re.compile(r"\|\s*(?:base64|basenc|xxd|od|hexdump|rev|openssl\s+(?:base64|enc\s+-base64))\b(?![^|\n]*\s(?:-d|-D|--decode|-r)\b)")
+BRANCH_WILDCARDS = {"*", "**", "**/*"}
+
+
+def _encoded_secret_lines(run: str, secret_envs: set) -> list[str]:
+    """Lines of a `run:` script that pipe a secret into an encoder whose output is not captured in a variable."""
+    hits = []
+    for rl in run.splitlines():
+        s_ = rl.strip()
+        if not s_ or s_.startswith("#") or not ENCODE_PIPE_RE.search(s_):
+            continue
+        head = s_[:ENCODE_PIPE_RE.search(s_).start()]
+        uses_secret = bool(SECRET_EXPR_RE.search(head)) or any(re.search(rf"\$\{{?{re.escape(v)}\b", head) for v in secret_envs)
+        if not uses_secret:
+            continue
+        if "$(" in head or "`" in head or re.match(r"^(export\s+|local\s+)?\w+=", s_):
+            continue                                                   # captured: VAR=$(echo ... | base64)
+        hits.append(s_)
+    return hits
+
+
+def _any_branch_push(on) -> bool:
+    """True when a `push` trigger fires for every branch (no branch filter, or a wildcard)."""
+    if isinstance(on, str):
+        return on == "push"
+    if isinstance(on, list):
+        return "push" in on
+    if not isinstance(on, dict) or "push" not in on:
+        return False
+    push = on.get("push")
+    if not isinstance(push, dict):
+        return True
+    if "branches-ignore" in push:
+        return False
+    if "branches" in push:
+        br = push.get("branches")
+        br = [br] if isinstance(br, str) else (br or [])
+        return any(str(b).strip() in BRANCH_WILDCARDS for b in br)
+    return not ("tags" in push or "tags-ignore" in push)        # tags only: branch pushes do not run it
 
 
 def _f(rule, file, line, repo, evidence=""):
@@ -163,6 +213,7 @@ def scan_github(text, rel, repo):
         if re.search(r"\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}", ln):
             out.append(_f("NM-CICD-013", rel, i, repo, ln.strip()))
     wf_oidc = isinstance(perms, dict) and str(perms.get("id-token")) == "write"
+    any_push = _any_branch_push(on)
     for jname, job in (wf.get("jobs") or {}).items():
         if not isinstance(job, dict):
             continue
@@ -180,6 +231,19 @@ def scan_github(text, rel, repo):
             out.append(f)
         holds_secrets = bool(SECRET_REF_RE.search(jtext))
         steps = [s_ for s_ in (job.get("steps") or []) if isinstance(s_, dict)]
+        job_secret_envs = {k for k, v in (job.get("env") or {}).items() if SECRET_EXPR_RE.search(str(v))} \
+            if isinstance(job.get("env"), dict) else set()
+        for step in steps:
+            env = step.get("env") if isinstance(step.get("env"), dict) else {}
+            envs = job_secret_envs | {k for k, v in env.items() if SECRET_EXPR_RE.search(str(v))}
+            for hit in _encoded_secret_lines(str(step.get("run") or ""), envs):
+                out.append(_f("NM-CICD-023", rel, _job_line(text, jname, hit), repo, f"job {jname}: {hit}"))
+        job_if = str(job.get("if") or "")
+        if any_push and SECRET_EXPR_RE.search(jtext) and not job.get("environment") and not juses \
+                and not re.search(r"github\.ref|refs/heads/|refs/tags/|startsWith\(\s*github\.ref", job_if):
+            names = sorted(set(SECRET_EXPR_RE.findall(jtext)))
+            out.append(_f("NM-CICD-024", rel, _line_of(text, "push"), repo,
+                          f"job {jname}: runs on a push to any branch and reads {', '.join(names[:6])}"))
         for step in steps:
             uses, run, with_ = str(step.get("uses") or ""), str(step.get("run") or ""), step.get("with") or {}
             if untrusted and (uses.startswith("actions/cache") or (uses.startswith("actions/setup-") and with_.get("cache"))):

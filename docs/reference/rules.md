@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **911 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@ RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    313 rules · [jump](#sast-taint)
+    315 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
@@ -64,7 +64,7 @@ RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    22 rules · [jump](#cicd)
+    24 rules · [jump](#cicd)
 
 -   **CD / GitOps posture**
 
@@ -299,6 +299,7 @@ RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.go.zip-slip` | An archive entry name is joined to the target path without checking it stays inside it (zip slip). | :material-alert-circle-outline:{ .med } medium | CWE-22 |
 | `nervve.go.insecure-cookie` | The cookie is sent over plain HTTP or readable by scripts. | :material-alert-circle-outline:{ .med } medium | CWE-614 |
 | `nervve.go.server-without-timeouts` | http.ListenAndServe has no read or header timeouts, so slow clients can exhaust connections (Slowloris). | :material-information-outline:{ .low } low | CWE-400 |
+| `nervve.go.mcp-route-missing-middleware` | An MCP route is registered with only a handler, while another MCP route on the same router in the same function is registered with middlewar | :material-alert:{ .high } high | CWE-306 |
 | `nervve.java.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.java.command-injection` | Operating-system command built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.java.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
@@ -366,6 +367,7 @@ RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.js.insecure-tls-version` | TLS 1.0/1.1 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.js.disabled-html-escaping` | Raw HTML is rendered from a variable; if it contains user input this is cross-site scripting. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
 | `nervve.js.mcp-tool-shell-command` | An MCP tool handler builds a shell command from its arguments. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.js.mcp-route-missing-middleware` | An MCP route is registered with only a handler, while another MCP route on the same router is registered with middleware in front of its han | :material-alert:{ .high } high | CWE-306 |
 | `nervve.kotlin.sql-injection` | SQL built by string concatenation or a string template. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.kotlin.command-injection` | A process is started from a command string built at run time. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.kotlin.webview-javascript-bridge` | A JavaScript bridge exposes app code to every page the WebView loads; any page (or injected script) | :material-alert-circle-outline:{ .med } medium | CWE-749 |
@@ -881,6 +883,8 @@ RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detect
 | `NM-CICD-020` | Artifacts from an untrusted run are downloaded into a privileged workflow | :material-alert:{ .high } high | CICD-SEC-4 |
 | `NM-CICD-021` | Package published with a long-lived registry token and no provenance | :material-alert-circle-outline:{ .med } medium | CICD-SEC-9 |
 | `NM-CICD-022` | Privileged workflow fetches pull-request code outside the checkout guard | :material-alert-octagon:{ .crit } critical | CICD-SEC-4 |
+| `NM-CICD-023` | Secret encoded before it is printed or saved, which defeats log masking | :material-alert:{ .high } high | CICD-SEC-6 |
+| `NM-CICD-024` | Secrets available to workflow runs from any pushed branch | :material-alert-circle-outline:{ .med } medium | CICD-SEC-6 |
 
 ## CD / GitOps posture { #cd }
 
