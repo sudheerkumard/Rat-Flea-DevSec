@@ -2095,6 +2095,14 @@ VIEWS.threatmodel = async () => {
   const qp = location.hash.split("?")[1] ? new URLSearchParams(location.hash.split("?")[1]) : null;
   const sel = (qp && qp.get("repo")) || repos[0] || "";
 
+  // Reading an uploaded diagram needs a configured vision model — surface that up front.
+  const ais = MODE === "live" ? await api("/api/v1/ai/status").catch(() => null) : null;
+  const visionNote = MODE !== "live"
+    ? `<div class="small muted" style="margin-top:8px">Offline demo: diagrams aren't read here — paste a description to see a model. The live platform reads an uploaded diagram with a configured vision model.</div>`
+    : ais && ais.vision
+      ? `<div class="small" style="margin-top:8px"><span class="chip ok">Vision model: ${esc(ais.provider + " · " + ais.model)}</span> <span class="muted">— an uploaded diagram is read by this model; make sure the model accepts images.</span></div>`
+      : `<div class="small" style="margin-top:8px"><span class="chip">Diagram reading off</span> <span class="muted">— no AI vision model is configured, so an uploaded diagram won't be read. Set <code>RATFLEA_AI_PROVIDER</code>, <code>RATFLEA_AI_MODEL</code> (a vision-capable model) and <code>RATFLEA_AI_KEY_REF</code> and redeploy, or paste a description below — that builds a model with no AI.</span></div>`;
+
   const designCard = `<div class="card">
       <h3>Design-stage threat model <span class="muted small">· from a prototype description and/or an architecture diagram</span></h3>
       <p class="muted small" style="margin:4px 0 12px">Paste how your prototype is built and/or upload an architecture diagram. RAT Flea DevSec extracts the components, data flows and trust boundaries and builds a STRIDE threat model. This is advisory and assumption-based — it describes the design you give it, before any code exists.</p>
@@ -2105,6 +2113,7 @@ VIEWS.threatmodel = async () => {
         <label class="small muted">Name <input id="tmdName" value="prototype" maxlength="120" style="display:block;margin-top:4px"></label>
         <span class="sp"></span><button class="btn pri" id="tmdGo">Build threat model</button>
       </div>
+      ${visionNote}
       <div id="tmdErr" class="si-err" style="display:none;margin-top:10px"></div>
       <div id="tmdOut"></div></div>`;
 

@@ -44,7 +44,11 @@ def provider() -> dict:
 
 def status() -> dict:
     p = provider()
-    return {**p, "configured": p["provider"] != "none" and (bool(os.environ.get("RATFLEA_AI_KEY_REF")) or (p["provider"] == "local" and bool(p["endpoint"]))),
+    configured = p["provider"] != "none" and (bool(os.environ.get("RATFLEA_AI_KEY_REF")) or (p["provider"] == "local" and bool(p["endpoint"])))
+    return {**p, "configured": configured,
+            # Reading an uploaded architecture diagram needs a vision-capable model. Hosted providers support
+            # images; a self-hosted OpenAI-compatible endpoint depends on the model the operator points it at.
+            "vision": configured and p["provider"] in ("anthropic", "openai", "azure_openai", "local"),
             "auto_verify": auto_verify_limit(),
             "built_in": True,
             "data_handling": ["Secret values are never sent to a model.", "Tokens and long random strings are redacted from every field.",
