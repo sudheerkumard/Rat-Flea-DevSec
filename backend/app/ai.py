@@ -11,10 +11,11 @@ large-language-model provider that the tenant configures:
   briefing(summary)      executive narrative of the security posture
 
 Provider (environment):
-  RATFLEA_AI_PROVIDER     none (default) | anthropic | openai | azure_openai | local (OpenAI-compatible server in your network)
-  RATFLEA_AI_MODEL        model / deployment name
-  RATFLEA_AI_ENDPOINT     base URL for azure_openai or an OpenAI-compatible gateway (e.g. a private model server)
-  RATFLEA_AI_KEY_REF      secret reference for the API key (env://NAME, vault://…), resolved by app.secrets
+  RATFLEA_AI_PROVIDER     none (default) | anthropic | openai | azure_openai | local (OpenAI-compatible server in your
+                          network) | ollama (local, open-source, key-less model server — supports vision)
+  RATFLEA_AI_MODEL        model / deployment name (ollama default: llava, a lightweight vision model)
+  RATFLEA_AI_ENDPOINT     base URL for azure_openai, a 'local' OpenAI gateway, or ollama (default http://localhost:11434)
+  RATFLEA_AI_KEY_REF      secret reference for the API key (env://NAME, vault://…); not needed for local or ollama
   RATFLEA_AI_SEND_CODE    false (default): code evidence is never sent; true: the matched line only, with secrets redacted
 
 Data handling: secret values are never sent (secrets findings are described by rule and location only), long tokens are
@@ -37,18 +38,22 @@ _TOKEN = re.compile(r"(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9
 
 def provider() -> dict:
     p = (os.environ.get("RATFLEA_AI_PROVIDER") or "none").lower()
-    return {"provider": p if p in ("anthropic", "openai", "azure_openai", "local") else "none",
-            "model": os.environ.get("RATFLEA_AI_MODEL") or {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4.1"}.get(p, ""),
-            "endpoint": os.environ.get("RATFLEA_AI_ENDPOINT") or "", "send_code": os.environ.get("RATFLEA_AI_SEND_CODE", "false").lower() == "true"}
+    # ollama: a local, open-source, key-less model server (default http://localhost:11434). Its default model
+    # 'llava' is a lightweight vision model so an architecture diagram can be read with no API key or cloud call.
+    endpoint = os.environ.get("RATFLEA_AI_ENDPOINT") or ("http://localhost:11434" if p == "ollama" else "")
+    return {"provider": p if p in ("anthropic", "openai", "azure_openai", "local", "ollama") else "none",
+            "model": os.environ.get("RATFLEA_AI_MODEL") or {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4.1", "ollama": "llava"}.get(p, ""),
+            "endpoint": endpoint, "send_code": os.environ.get("RATFLEA_AI_SEND_CODE", "false").lower() == "true"}
 
 
 def status() -> dict:
     p = provider()
-    configured = p["provider"] != "none" and (bool(os.environ.get("RATFLEA_AI_KEY_REF")) or (p["provider"] == "local" and bool(p["endpoint"])))
+    configured = p["provider"] != "none" and (bool(os.environ.get("RATFLEA_AI_KEY_REF"))
+                                               or (p["provider"] in ("local", "ollama") and bool(p["endpoint"])))
     return {**p, "configured": configured,
-            # Reading an uploaded architecture diagram needs a vision-capable model. Hosted providers support
-            # images; a self-hosted OpenAI-compatible endpoint depends on the model the operator points it at.
-            "vision": configured and p["provider"] in ("anthropic", "openai", "azure_openai", "local"),
+            # Reading an uploaded architecture diagram needs a vision-capable model. Hosted providers and a
+            # key-less local Ollama server support images; a self-hosted OpenAI endpoint depends on its model.
+            "vision": configured and p["provider"] in ("anthropic", "openai", "azure_openai", "local", "ollama"),
             "auto_verify": auto_verify_limit(),
             "built_in": True,
             "data_handling": ["Secret values are never sent to a model.", "Tokens and long random strings are redacted from every field.",
@@ -79,21 +84,36 @@ def _llm(system: str, user: str, max_tokens: int = 900, image: tuple | None = No
     """One model call. Returns None when no provider is configured or the call fails (callers fall back).
 
     ``image`` is an optional ``(bytes, media_type)`` tuple sent as a vision content block (architecture
-    diagrams for design-stage threat modelling). Only anthropic / openai / azure_openai read images."""
+    diagrams for design-stage threat modelling). anthropic / openai / azure_openai and a key-less local
+    Ollama server read images; plain 'local' depends on the model behind the endpoint."""
     p = provider()
     ref = os.environ.get("RATFLEA_AI_KEY_REF")
-    if p["provider"] == "none" or (not ref and p["provider"] != "local") or (p["provider"] == "local" and not p["endpoint"]):
+    keyless = p["provider"] in ("local", "ollama")      # local model servers need no API key
+    if p["provider"] == "none" or (not ref and not keyless) or (keyless and not p["endpoint"]):
         return None
     try:
         key = sm.resolve(ref) if ref else ""
     except Exception:  # noqa: BLE001
-        return None
+        if not keyless:
+            return None
+        key = ""          # a stale key reference must not disable a key-less local/ollama server
     b64 = media = None
     if image and image[0]:
         import base64
         b64, media = base64.b64encode(image[0]).decode("ascii"), (image[1] or "image/png")
+    timeout = 240.0 if keyless else TIMEOUT             # local inference (esp. vision on CPU) is slower
     try:
-        with httpx.Client(timeout=TIMEOUT, transport=TRANSPORT) as h:
+        with httpx.Client(timeout=timeout, transport=TRANSPORT) as h:
+            if p["provider"] == "ollama":
+                # Native Ollama chat API: key-less, with first-class base64 image support for vision models.
+                msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+                if b64:
+                    msgs[1]["images"] = [b64]
+                r = h.post(p["endpoint"].rstrip("/") + "/api/chat",
+                           json={"model": p["model"], "stream": False, "messages": msgs,
+                                 "options": {"num_predict": max_tokens}})
+                r.raise_for_status()
+                return (r.json().get("message") or {}).get("content")
             if p["provider"] == "anthropic":
                 content = [{"type": "text", "text": user}]
                 if b64:

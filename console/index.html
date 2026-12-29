@@ -2101,7 +2101,7 @@ VIEWS.threatmodel = async () => {
     ? `<div class="small muted" style="margin-top:8px">Offline demo: diagrams aren't read here — paste a description to see a model. The live platform reads an uploaded diagram with a configured vision model.</div>`
     : ais && ais.vision
       ? `<div class="small" style="margin-top:8px"><span class="chip ok">Vision model: ${esc(ais.provider + " · " + ais.model)}</span> <span class="muted">— an uploaded diagram is read by this model; make sure the model accepts images.</span></div>`
-      : `<div class="small" style="margin-top:8px"><span class="chip">Diagram reading off</span> <span class="muted">— no AI vision model is configured, so an uploaded diagram won't be read. Set <code>RATFLEA_AI_PROVIDER</code>, <code>RATFLEA_AI_MODEL</code> (a vision-capable model) and <code>RATFLEA_AI_KEY_REF</code> and redeploy, or paste a description below — that builds a model with no AI.</span></div>`;
+      : `<div class="small" style="margin-top:8px"><span class="chip">Diagram reading off</span> <span class="muted">— no AI vision model is configured, so an uploaded diagram won't be read. For a key-less local option, run <b>Ollama</b> and set <code>RATFLEA_AI_PROVIDER=ollama</code> with a vision model (<code>RATFLEA_AI_MODEL=llava</code>); or use a cloud model with <code>RATFLEA_AI_PROVIDER</code>/<code>RATFLEA_AI_MODEL</code>/<code>RATFLEA_AI_KEY_REF</code>. Either way redeploy — or just paste a description below, which builds a model with no AI.</span></div>`;
 
   const designCard = `<div class="card">
       <h3>Design-stage threat model <span class="muted small">· from a prototype description and/or an architecture diagram</span></h3>

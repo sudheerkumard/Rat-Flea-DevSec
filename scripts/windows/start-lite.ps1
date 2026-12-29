@@ -3,7 +3,8 @@
 # Community (build from source, no registry login): start-lite.ps1 -LocalAuth -TrustLocalCA -Build
 # Built-in sign-in (loopback HTTPS), published image: start-lite.ps1 -LocalAuth -TrustLocalCA
 # External OIDC/reverse proxy: configure enterprise.env, then start-lite.ps1
-# Enable AI + diagram threat modelling: $env:ANTHROPIC_API_KEY='sk-ant-...'; start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider anthropic -AiModel claude-sonnet-5-5 -AiKeyEnv ANTHROPIC_API_KEY
+# Enable AI + diagram threat modelling with a local, key-less model (Ollama): start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider ollama -AiModel llava   (run: ollama serve; ollama pull llava)
+# Or a cloud model: $env:ANTHROPIC_API_KEY='sk-ant-...'; start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider anthropic -AiModel claude-sonnet-5-5 -AiKeyEnv ANTHROPIC_API_KEY
 # Existing local database password mismatch: start-lite.ps1 -LocalAuth -RepairDbAuth -TrustLocalCA
 # Stops only this Compose project and preserves volumes: start-lite.ps1 -Stop
 param(
@@ -34,7 +35,7 @@ if ($TrustLocalCA -and -not $LocalAuth) { throw "-TrustLocalCA requires -LocalAu
 if (($AiModel -or $AiKeyEnv -or $AiEndpoint) -and -not $AiProvider) { throw "-AiModel / -AiKeyEnv / -AiEndpoint require -AiProvider (anthropic, openai, azure_openai or local)." }
 if ($AiProvider) {
   if ($Stop) { throw "-AiProvider configures a running deployment; do not combine it with -Stop." }
-  if ($AiProvider -notin @("anthropic", "openai", "azure_openai", "local")) { throw "-AiProvider must be one of: anthropic, openai, azure_openai, local." }
+  if ($AiProvider -notin @("anthropic", "openai", "azure_openai", "local", "ollama")) { throw "-AiProvider must be one of: anthropic, openai, azure_openai, local, ollama." }
 }
 if ($RepairDbAuth -and (-not $LocalAuth -or $Stop)) { throw "-RepairDbAuth is only for explicit local Light Core startup with -LocalAuth, not -Stop." }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -108,13 +109,16 @@ try {
     # appears on the command line, and stored in the git-ignored env file alongside the other secrets.
     if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) { throw "AI configuration needs $EnvFile; run once with -LocalAuth first to create it." }
     if ($AiProvider -eq "azure_openai" -and -not $AiEndpoint) { throw "-AiProvider azure_openai requires -AiEndpoint https://<resource>.openai.azure.com" }
+    # ollama is a key-less local model server. The API runs in a container, so reach the host's Ollama via
+    # host.docker.internal unless an endpoint was given (use http://ollama:11434 if you run it as a service).
+    if ($AiProvider -eq "ollama" -and -not $AiEndpoint) { $AiEndpoint = "http://host.docker.internal:11434" }
     $aiKey = ""
     if ($AiKeyEnv) {
       foreach ($scope in @("Process", "User", "Machine")) {
         if ([string]::IsNullOrWhiteSpace($aiKey)) { $aiKey = [Environment]::GetEnvironmentVariable($AiKeyEnv, $scope) }
       }
       if ([string]::IsNullOrWhiteSpace($aiKey)) { throw "Host environment variable '$AiKeyEnv' is empty. Set it to your API key first, e.g.  `$env:$AiKeyEnv = 'sk-...'  then re-run." }
-    } elseif ($AiProvider -ne "local") {
+    } elseif ($AiProvider -notin @("local", "ollama")) {
       throw "-AiProvider $AiProvider needs an API key: pass -AiKeyEnv <HOST_ENV_VAR_NAME> naming a host variable that holds it (never the key itself)."
     }
     Set-EnvVar $EnvFile "RATFLEA_AI_PROVIDER" $AiProvider
@@ -126,6 +130,13 @@ try {
     }
     $modelNote = if ($AiModel) { " (model $AiModel)" } else { " (provider default model)" }
     Write-Host "AI provider '$AiProvider'$modelNote written to $EnvFile. AI features and diagram-based threat modelling are enabled on the next start." -ForegroundColor Green
+    if ($AiProvider -eq "ollama") {
+      $omodel = if ($AiModel) { $AiModel } else { "llava" }
+      Write-Host "Ollama is key-less and runs locally. Make sure it is running on the host and the model is pulled:" -ForegroundColor Yellow
+      Write-Host "    ollama serve                 # if it is not already running"
+      Write-Host "    ollama pull $omodel          # lightweight vision model (lighter: moondream; better diagrams: llama3.2-vision, qwen2.5vl)"
+      Write-Host "Endpoint $AiEndpoint - the API container reaches the host's Ollama via host.docker.internal."
+    }
   }
 
   if ($LocalAuth) {

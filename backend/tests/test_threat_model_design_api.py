@@ -65,6 +65,43 @@ def test_design_reads_the_diagram_with_a_vision_model(ent, monkeypatch):  # noqa
     assert any(isinstance(b, dict) and b.get("type") == "image" for b in content)
 
 
+def test_ollama_status_is_keyless_and_vision(monkeypatch):
+    from app import ai
+    monkeypatch.setenv("RATFLEA_AI_PROVIDER", "ollama")
+    monkeypatch.delenv("RATFLEA_AI_KEY_REF", raising=False)
+    s = ai.status()
+    assert s["provider"] == "ollama" and s["configured"] is True and s["vision"] is True
+    assert s["endpoint"].endswith(":11434") and s["model"] == "llava"       # key-less local default
+
+
+def test_design_reads_the_diagram_with_ollama(ent, monkeypatch):  # noqa: F811
+    from app import ai
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["body"] = json.loads(request.content)
+        captured["auth"] = request.headers.get("authorization")
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": _DESIGN_JSON}, "done": True})
+
+    monkeypatch.setenv("RATFLEA_AI_PROVIDER", "ollama")
+    monkeypatch.setenv("RATFLEA_AI_MODEL", "llava")
+    monkeypatch.delenv("RATFLEA_AI_KEY_REF", raising=False)                 # no API key
+    monkeypatch.setattr(ai, "TRANSPORT", httpx.MockTransport(handler))
+
+    data_url = "data:image/png;base64," + base64.b64encode(_PNG).decode()
+    r = ent["c"].post("/api/v1/threat-model/design",
+                      json={"description": "see diagram", "name": "proto", "diagram_b64": data_url}, headers=H(ent))
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["input"]["model_used"] is True and m["input"]["has_diagram"] is True
+    assert captured["url"].endswith("/api/chat")                            # native Ollama endpoint
+    assert captured["auth"] is None                                         # key-less: no Authorization header
+    assert captured["body"]["model"] == "llava" and captured["body"]["stream"] is False
+    imgs = captured["body"]["messages"][1]["images"]                        # image in the native images array
+    assert imgs and isinstance(imgs[0], str)
+
+
 def test_design_validation(ent):  # noqa: F811
     c = ent["c"]
     assert c.post("/api/v1/threat-model/design", json={}, headers=H(ent)).status_code == 422
