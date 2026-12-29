@@ -816,6 +816,29 @@ def export_dir() -> str | None:
     return None
 
 
+# The offline index keeps every parsed advisory resident for the life of the process, so only the fields the
+# offline matcher and normaliser read are stored. Dropped: the long `details` markdown tail (the summary line and
+# the advisory function-name mentions both live in the first lines, which are kept), plus references, credits and
+# schema metadata (offline finding references come from the NVD pack, not the OSV record) and unused per-affected
+# subfields. This keeps matching and severity/fix/symbol output identical while cutting the resident footprint
+# (npm, the heaviest ecosystem, benefits most).
+_OSV_SLIM_TOP = ("id", "aliases", "upstream", "related", "withdrawn", "severity", "database_specific", "summary", "modified")
+_OSV_SLIM_AFFECTED = ("package", "versions", "ranges", "ecosystem_specific", "database_specific")
+_OSV_DETAILS_CAP = 1500
+
+
+def _slim_osv(doc: dict) -> dict:
+    """Reduce a parsed OSV record to the fields the offline path reads, so the resident index stays small."""
+    slim = {k: doc[k] for k in _OSV_SLIM_TOP if k in doc}
+    details = doc.get("details")
+    if isinstance(details, str) and details:
+        slim["details"] = details[:_OSV_DETAILS_CAP]            # enough for the summary line and symbol mentions
+    affected = [{k: a[k] for k in _OSV_SLIM_AFFECTED if k in a} for a in doc.get("affected") or []]
+    if affected:
+        slim["affected"] = affected
+    return slim
+
+
 def _export_index(ecosystems=None):
     """Load only archives declared in a checksum-verified OSV export manifest (only the requested ecosystems)."""
     d = export_dir()
@@ -899,7 +922,7 @@ def _export_index(ecosystems=None):
                 for member in archive.namelist():
                     if not member.endswith(".json"):
                         continue
-                    doc = json.loads(archive.read(member))
+                    doc = _slim_osv(json.loads(archive.read(member)))
                     for affected_item in doc.get("affected") or []:
                         pkg = affected_item.get("package") or {}
                         eco = next((key for key, value in OSV_ECO.items() if value == pkg.get("ecosystem")), None)

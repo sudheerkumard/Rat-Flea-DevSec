@@ -145,3 +145,32 @@ def test_download_exports_writes_valid_json_manifest(tmp_path, monkeypatch):
     manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["archives"][0]["ecosystem"] == "npm"
     assert manifest["archives"][0]["sha256"] == hashlib.sha256(b"test archive").hexdigest()
+
+
+def test_slim_osv_keeps_matching_fields_and_drops_bulk():
+    doc = {
+        "id": "GHSA-slim-test", "aliases": ["CVE-2026-0001"], "related": ["CVE-2026-0002"],
+        "summary": "Prototype pollution in merge()",
+        "details": "The `merge()` function is vulnerable. " + "padding tail. " * 400,
+        "severity": [{"type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}],
+        "database_specific": {"severity": "CRITICAL", "cwe_ids": ["CWE-1321"]},
+        "references": [{"type": "WEB", "url": f"https://e/{i}"} for i in range(25)],
+        "credits": [{"name": "r", "type": "FINDER"}], "schema_version": "1.6.0",
+        "affected": [{"package": {"ecosystem": "npm", "name": "example-lib"},
+                      "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "4.17.21"}]}],
+                      "versions": ["4.17.15"], "ecosystem_specific": {"affected_functions": ["merge"]},
+                      "database_specific": {"x": 1}, "severity": "CRITICAL"}],
+    }
+    slim = vulndb._slim_osv(doc)
+    # bulk dropped
+    assert "references" not in slim and "credits" not in slim and "schema_version" not in slim
+    assert "severity" not in slim["affected"][0]                 # unused per-affected subfield dropped
+    assert len(slim["details"]) <= vulndb._OSV_DETAILS_CAP < len(doc["details"])
+    # matching and output fields preserved
+    assert vulndb.affected(slim, "npm", "example-lib", "4.17.15")
+    assert not vulndb.affected(slim, "npm", "example-lib", "4.17.21")
+    assert vulndb._severity_of(slim) == vulndb._severity_of(doc)
+    assert vulndb._fixed_for(slim, "npm", "example-lib") == vulndb._fixed_for(doc, "npm", "example-lib")
+    assert vulndb._summary(slim) == vulndb._summary(doc)         # summary line survives the details cap
+    from ratflea_engine import reachability
+    assert "merge" in reachability.symbols(slim, "npm", "example-lib")["structured"]

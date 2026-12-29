@@ -1,0 +1,49 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+#
+# Supply the offline advisory pack at RUNTIME, as a mounted volume, instead of baking it into the image.
+# Overlay this on the enterprise or lite stack:
+#
+#   docker compose -f docker-compose.enterprise.yml -f docker-compose.airgap.yml up -d
+#   docker compose -f docker-compose.lite.yml       -f docker-compose.airgap.yml up -d
+#
+# The host directory (default ./advisories) is produced once by scripts/fetch-advisory-pack.sh — it pulls the
+# latest pack built by the advisory-pack CI workflow, or builds it locally. Because the pack is mounted, the image
+# itself can be built slim and fast with --build-arg ADVISORY_PACK=0: no multi-GB download during docker build, so
+# none of the build-timeout trouble that baking the pack in can cause. Refreshing advisories is then just
+# re-running the fetch script and restarting — no image rebuild.
+#
+# Only the ecosystems present in a scanned project are loaded, and the loaded set stays resident for the life of
+# the process, so size the scanner container for your heaviest ecosystem (npm is the largest). The mount is
+# read-only; the scanner verifies every archive checksum in manifest.json before use.
+#
+# Knobs:
+#   RATFLEA_ADVISORY_PACK_DIR   host path to the pack (default ./advisories)
+#   RATFLEA_OFFLINE             1 = air-gapped, use only the pack (default here); 0 = online with the pack as a
+#                               fallback when OSV is unreachable
+#   RATFLEA_OSV_MAX_AGE_DAYS    optional: refuse a pack older than N days
+
+x-advisory-pack-mount: &advisory-pack-mount
+  type: bind
+  source: ${RATFLEA_ADVISORY_PACK_DIR:-./advisories}
+  target: /var/lib/ratflea/advisories
+  read_only: true
+  bind:
+    create_host_path: false        # fail loudly if the pack dir is missing, rather than mounting an empty one
+
+services:
+  ratflea-api:
+    environment:
+      RATFLEA_OFFLINE: ${RATFLEA_OFFLINE:-1}
+      RATFLEA_OSV_EXPORT_DIR: /var/lib/ratflea/advisories
+      RATFLEA_OSV_MAX_AGE_DAYS: ${RATFLEA_OSV_MAX_AGE_DAYS:-}
+    volumes:
+      - *advisory-pack-mount
+
+  ratflea-worker:
+    environment:
+      RATFLEA_OFFLINE: ${RATFLEA_OFFLINE:-1}
+      RATFLEA_OSV_EXPORT_DIR: /var/lib/ratflea/advisories
+      RATFLEA_OSV_MAX_AGE_DAYS: ${RATFLEA_OSV_MAX_AGE_DAYS:-}
+    volumes:
+      - *advisory-pack-mount

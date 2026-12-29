@@ -33,6 +33,42 @@ a pack older than a number of days, set `RATFLEA_OSV_MAX_AGE_DAYS`.
 Image builds include the pack by default (about 190 MB); it takes the longest part of a first build (up to an hour on a slow link). The Windows evaluation script leaves it out of a source build unless you pass `-FullPack`, and `ratflea advisories download` adds the application-ecosystem data afterwards. Build without it with `--build-arg ADVISORY_PACK=0`, or with
 only the application-ecosystem part (about 110 MB) with `--build-arg PLATFORM_PACK=0`.
 
+## Supply the pack at runtime, as a volume (no image rebuild)
+
+Baking the pack into the image means a multi-GB download during `docker build`, which is slow and is where build
+timeouts happen. The alternative is to build the image slim and mount the pack at runtime, so refreshing advisories
+is just re-running a script and restarting — no rebuild.
+
+1. Build the pack directory on a machine with internet access (or pull it from the `advisory-pack` CI workflow,
+   which rebuilds it weekly and uploads it as an artifact):
+
+   ```bash
+   scripts/fetch-advisory-pack.sh ./advisories          # uses the GitHub CLI to pull the latest CI pack,
+                                                         # or falls back to a local build
+   scripts/fetch-advisory-pack.sh --local ./advisories  # force a local build (PLATFORM=0 for app ecosystems only)
+   ```
+
+   The script verifies `manifest.json` and, when present, the pack's `SHA256SUMS`.
+
+2. Build the image without the bundled pack, and bring the stack up with the air-gap overlay, which mounts the
+   directory read-only into the API and worker and points `RATFLEA_OSV_EXPORT_DIR` at it:
+
+   ```bash
+   docker compose -f docker-compose.enterprise.yml -f docker-compose.build.yml build   # ADVISORY_PACK defaults to 0
+   docker compose -f docker-compose.enterprise.yml -f docker-compose.airgap.yml up -d
+   ```
+
+   The lite stack takes the same overlay (`-f docker-compose.lite.yml -f docker-compose.airgap.yml`).
+
+Overlay knobs: `RATFLEA_ADVISORY_PACK_DIR` (host path, default `./advisories`), `RATFLEA_OSV_MAX_AGE_DAYS`
+(refuse a stale pack), and `RATFLEA_OFFLINE` — `1` (default) for a true air gap that uses only the pack, or `0`
+for a hybrid deployment that queries OSV online and falls back to the mounted pack when OSV is unreachable.
+
+Memory note: the scanner loads only the ecosystems present in a scanned project, but a loaded ecosystem stays
+resident in the process for its lifetime, holding that ecosystem's advisories. npm is by far the largest, so size
+the API and worker containers for the heaviest ecosystem you scan; the pack files themselves sit on the read-only
+volume and do not count against container memory until matched.
+
 ## Offline licence database
 
 Manifests such as a .NET `PackageReference`, a Gradle coordinate or a `go.mod` line name a package without its
