@@ -104,7 +104,10 @@ The interface follows the RAT Flea Cyber product family style from [ratfleacyber
 
 Around the engines: a web console, a grounded STRIDE threat model, release gates with full change-management automation (change-freeze calendar, pre-approved standard changes, canary rollout with metric auto-abort, executable deploy/rollback), VEX and CSAF triage, AutoFix pull requests, policy as code (YAML or OPA/Rego), compliance mapping (OWASP, PCI DSS, ISO 27001, NIST SSDF, SOC 2, EU CRA), ticketing, a pre-commit hook, an MCP server for AI coding assistants, and an offline AI assistant that runs on a local open-source model.
 
-## What is new in 1.10
+## What is new in 2.0
+
+**2.0 is the RAT Flea Cyber rebrand major release** — the `ratflea` CLI, `RATFLEA_*` settings and the `ratflea_engine` package replace the former `myelin` / `nerve` names (a deprecated `MYELIN_*` fallback remains for now). Highlights:
+
 
 - **Trust and proof.** A [trust center](docs/TRUST-CENTER.md), `security.txt` and a [verify-a-release guide](docs/security/VERIFY-A-RELEASE.md).
 - **First result in minutes.** `ratflea quickstart` scans a folder, writes an HTML report and prints the time it took; every scan records what it did and did not examine.
