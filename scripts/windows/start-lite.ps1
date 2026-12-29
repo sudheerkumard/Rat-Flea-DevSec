@@ -97,6 +97,25 @@ try {
   if ($Build) {
     $env:RATFLEA_LITE_IMAGE = "ratflea-platform:local"
     Write-Host "Building the Community platform image from source. The first build compiles the bundled scanners and takes about 30-60 minutes; later runs are fast."
+    # Warm the base images first. BuildKit's in-build metadata fetch has a short deadline, so a slow or
+    # rate-limited Docker Hub makes the build fail before it starts (DeadlineExceeded on golang/python).
+    # Pulling them here, with retries, serves them from the local cache during the build and turns a
+    # transient registry timeout into a clear, early message instead of a failure minutes in.
+    $dockerfile = Get-Content -LiteralPath (Join-Path $Root "Dockerfile") -Raw
+    $pyBase = if ($dockerfile -match '(?m)^ARG\s+PY_BASE=(\S+)') { $Matches[1] } else { "python:3.12-slim" }
+    $goBase = if ($dockerfile -match '(?m)^FROM\s+(golang:\S+)') { $Matches[1] } else { "golang:1.27-alpine" }
+    foreach ($img in @($goBase, $pyBase)) {
+      $pulled = $false
+      for ($i = 1; $i -le 3; $i++) {
+        Write-Host "Pulling base image $img (attempt $i/3)..."
+        & docker pull $img 2>&1 | ForEach-Object { "$_" } | Out-Host
+        if ($LASTEXITCODE -eq 0) { $pulled = $true; break }
+        if ($i -lt 3) { Start-Sleep -Seconds (10 * $i) }
+      }
+      if (-not $pulled) {
+        throw "Could not pull base image '$img' from Docker Hub after 3 attempts. This is a registry/network issue, not a build error: check your internet, VPN or proxy, and if you have hit Docker Hub's anonymous pull rate limit run 'docker login' first. Then re-run with -Build. No containers or volumes were changed."
+      }
+    }
     $buildCompose = $Compose + @("-f", (Join-Path $Root "docker-compose.build.yml"))
     $oldPref = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     & docker @buildCompose build ratflea-api 2>&1 | ForEach-Object { "$_" } | Out-Host; $bc = $LASTEXITCODE
