@@ -12,10 +12,11 @@ large-language-model provider that the tenant configures:
 
 Provider (environment):
   RATFLEA_AI_PROVIDER     none (default) | anthropic | openai | azure_openai | local (OpenAI-compatible server in your
-                          network) | ollama (local, open-source, key-less model server — supports vision)
-  RATFLEA_AI_MODEL        model / deployment name (ollama default: llava, a lightweight vision model)
+                          network) | ollama (local, key-less server) | builtin (in-process llama.cpp, key-less, no server)
+  RATFLEA_AI_MODEL        model / deployment name (ollama default: llava; builtin default: moondream2 — both vision)
   RATFLEA_AI_ENDPOINT     base URL for azure_openai, a 'local' OpenAI gateway, or ollama (default http://localhost:11434)
-  RATFLEA_AI_KEY_REF      secret reference for the API key (env://NAME, vault://…); not needed for local or ollama
+  RATFLEA_AI_KEY_REF      secret reference for the API key (env://NAME, vault://…); not needed for local, ollama or builtin
+  RATFLEA_AI_MODEL_DIR    builtin only: directory (mount a volume) where GGUF weights are downloaded once and cached
   RATFLEA_AI_SEND_CODE    false (default): code evidence is never sent; true: the matched line only, with secrets redacted
 
 Data handling: secret values are never sent (secrets findings are described by rule and location only), long tokens are
@@ -24,6 +25,7 @@ redacted from every field, and the model only ever proposes — nothing it says 
 import json
 import os
 import re
+import threading
 from collections import Counter
 
 import httpx
@@ -32,6 +34,56 @@ from . import secrets as sm
 
 TRANSPORT = None          # tests inject an httpx.MockTransport
 TIMEOUT = 30.0
+
+# Built-in in-process models (llama.cpp via llama-cpp-python). Key-less, no server, runs inside the API.
+# model keyword -> (chat-handler class, HF repo, text-model filename glob, mmproj/projector filename glob).
+# Default moondream2 is a lightweight (~1.7 GB) vision model, so a diagram can be read with nothing installed
+# beyond the optional llama-cpp-python wheel; weights download once into RATFLEA_AI_MODEL_DIR (a volume).
+_BUILTIN_MODELS = {
+    "moondream2": ("MoondreamChatHandler", "vikhyatk/moondream2", "*text-model*", "*mmproj*"),
+    "qwen2.5-vl": ("Qwen25VLChatHandler", "unsloth/Qwen2.5-VL-3B-Instruct-GGUF", "*Q4_K_M*", "*mmproj*"),
+    "nanollava": ("NanoLlavaChatHandler", "abetlen/nanollava-gguf", "*text-model*", "*mmproj*"),
+    "llava": ("Llava15ChatHandler", "mys/ggml_llava-v1.5-7b", "*q4_k*", "*mmproj*"),
+}
+_BUILTIN_CACHE: dict = {}
+_BUILTIN_LOCK = threading.Lock()
+
+
+def _builtin_available() -> bool:
+    import importlib.util
+    return importlib.util.find_spec("llama_cpp") is not None
+
+
+def _builtin_chat(system: str, user: str, b64: str | None, media: str | None, max_tokens: int) -> str | None:
+    """Run one chat completion on an in-process llama.cpp model (key-less, offline once downloaded).
+    Returns None if the optional library is missing or the model can't be loaded, so callers fall back."""
+    try:
+        from llama_cpp import Llama
+        from llama_cpp import llama_chat_format as fmt
+    except Exception:  # noqa: BLE001
+        return None
+    model = (provider()["model"] or "moondream2").lower()
+    spec = _BUILTIN_MODELS.get(model) or _BUILTIN_MODELS.get(next((k for k in _BUILTIN_MODELS if k in model), ""), _BUILTIN_MODELS["moondream2"])
+    cache = os.environ.get("RATFLEA_AI_MODEL_DIR") or None
+    kw = {"cache_dir": cache} if cache else {}
+    try:
+        with _BUILTIN_LOCK:                                   # the Llama instance is not safe for concurrent calls
+            llm = _BUILTIN_CACHE.get(model)
+            if llm is None:
+                handler_cls = getattr(fmt, spec[0], None)
+                handler = handler_cls.from_pretrained(repo_id=spec[1], filename=spec[3], **kw) if handler_cls else None
+                llm = Llama.from_pretrained(repo_id=spec[1], filename=spec[2], chat_handler=handler,
+                                            n_ctx=4096, verbose=False, **kw)
+                _BUILTIN_CACHE[model] = llm
+            content = user if not b64 else [{"type": "image_url", "image_url": {"url": f"data:{media};base64,{b64}"}},
+                                            {"type": "text", "text": user}]
+            out = llm.create_chat_completion(
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+                max_tokens=max_tokens, temperature=0.2)
+        ch = (out.get("choices") or [{}])[0]
+        return (ch.get("message") or {}).get("content") or ch.get("text")
+    except Exception:  # noqa: BLE001  (download/load/inference failure — degrade to the built-in engine)
+        return None
 _TOKEN = re.compile(r"(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+|"
                     r"[A-Za-z0-9+/=_-]{32,})")
 
@@ -41,19 +93,22 @@ def provider() -> dict:
     # ollama: a local, open-source, key-less model server (default http://localhost:11434). Its default model
     # 'llava' is a lightweight vision model so an architecture diagram can be read with no API key or cloud call.
     endpoint = os.environ.get("RATFLEA_AI_ENDPOINT") or ("http://localhost:11434" if p == "ollama" else "")
-    return {"provider": p if p in ("anthropic", "openai", "azure_openai", "local", "ollama") else "none",
-            "model": os.environ.get("RATFLEA_AI_MODEL") or {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4.1", "ollama": "llava"}.get(p, ""),
+    return {"provider": p if p in ("anthropic", "openai", "azure_openai", "local", "ollama", "builtin") else "none",
+            "model": os.environ.get("RATFLEA_AI_MODEL") or {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4.1",
+                                                            "ollama": "llava", "builtin": "moondream2"}.get(p, ""),
             "endpoint": endpoint, "send_code": os.environ.get("RATFLEA_AI_SEND_CODE", "false").lower() == "true"}
 
 
 def status() -> dict:
     p = provider()
     configured = p["provider"] != "none" and (bool(os.environ.get("RATFLEA_AI_KEY_REF"))
-                                               or (p["provider"] in ("local", "ollama") and bool(p["endpoint"])))
+                                               or (p["provider"] in ("local", "ollama") and bool(p["endpoint"]))
+                                               or (p["provider"] == "builtin" and _builtin_available()))
     return {**p, "configured": configured,
-            # Reading an uploaded architecture diagram needs a vision-capable model. Hosted providers and a
-            # key-less local Ollama server support images; a self-hosted OpenAI endpoint depends on its model.
-            "vision": configured and p["provider"] in ("anthropic", "openai", "azure_openai", "local", "ollama"),
+            # Reading an uploaded architecture diagram needs a vision-capable model. Hosted providers, a key-less
+            # local Ollama server, and the in-process built-in model support images; a self-hosted OpenAI endpoint
+            # depends on the model behind it.
+            "vision": configured and p["provider"] in ("anthropic", "openai", "azure_openai", "local", "ollama", "builtin"),
             "auto_verify": auto_verify_limit(),
             "built_in": True,
             "data_handling": ["Secret values are never sent to a model.", "Tokens and long random strings are redacted from every field.",
@@ -88,19 +143,22 @@ def _llm(system: str, user: str, max_tokens: int = 900, image: tuple | None = No
     Ollama server read images; plain 'local' depends on the model behind the endpoint."""
     p = provider()
     ref = os.environ.get("RATFLEA_AI_KEY_REF")
-    keyless = p["provider"] in ("local", "ollama")      # local model servers need no API key
-    if p["provider"] == "none" or (not ref and not keyless) or (keyless and not p["endpoint"]):
+    keyless = p["provider"] in ("local", "ollama", "builtin")   # local model servers / in-process model need no key
+    needs_endpoint = p["provider"] in ("local", "ollama")       # builtin runs in-process, with no endpoint
+    if p["provider"] == "none" or (not ref and not keyless) or (needs_endpoint and not p["endpoint"]):
         return None
     try:
         key = sm.resolve(ref) if ref else ""
     except Exception:  # noqa: BLE001
         if not keyless:
             return None
-        key = ""          # a stale key reference must not disable a key-less local/ollama server
+        key = ""          # a stale key reference must not disable a key-less local/ollama/built-in model
     b64 = media = None
     if image and image[0]:
         import base64
         b64, media = base64.b64encode(image[0]).decode("ascii"), (image[1] or "image/png")
+    if p["provider"] == "builtin":
+        return _builtin_chat(system, user, b64, media, max_tokens)
     timeout = 240.0 if keyless else TIMEOUT             # local inference (esp. vision on CPU) is slower
     try:
         with httpx.Client(timeout=timeout, transport=TRANSPORT) as h:

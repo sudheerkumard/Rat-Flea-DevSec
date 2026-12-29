@@ -102,6 +102,47 @@ def test_design_reads_the_diagram_with_ollama(ent, monkeypatch):  # noqa: F811
     assert imgs and isinstance(imgs[0], str)
 
 
+def test_builtin_status_is_keyless_vision_when_library_present(monkeypatch):
+    from app import ai
+    monkeypatch.setenv("RATFLEA_AI_PROVIDER", "builtin")
+    monkeypatch.delenv("RATFLEA_AI_KEY_REF", raising=False)
+    monkeypatch.setattr(ai, "_builtin_available", lambda: True)
+    s = ai.status()
+    assert s["provider"] == "builtin" and s["configured"] is True and s["vision"] is True
+    assert s["model"] == "moondream2"                                      # lightweight in-process vision default
+
+
+def test_builtin_not_configured_without_library(monkeypatch):
+    from app import ai
+    monkeypatch.setenv("RATFLEA_AI_PROVIDER", "builtin")
+    monkeypatch.setattr(ai, "_builtin_available", lambda: False)
+    s = ai.status()
+    assert s["configured"] is False and s["vision"] is False               # degrades until the wheel is installed
+
+
+def test_design_reads_the_diagram_with_builtin_llamacpp(ent, monkeypatch):  # noqa: F811
+    from app import ai
+    captured = {}
+
+    def fake_chat(system, user, b64, media, max_tokens):
+        captured.update(b64=b64, media=media, system=system)
+        return _DESIGN_JSON
+
+    monkeypatch.setenv("RATFLEA_AI_PROVIDER", "builtin")
+    monkeypatch.delenv("RATFLEA_AI_KEY_REF", raising=False)
+    monkeypatch.setattr(ai, "_builtin_available", lambda: True)            # pretend the wheel is installed
+    monkeypatch.setattr(ai, "_builtin_chat", fake_chat)                    # ... without running real inference
+
+    data_url = "data:image/png;base64," + base64.b64encode(_PNG).decode()
+    r = ent["c"].post("/api/v1/threat-model/design",
+                      json={"description": "see diagram", "name": "proto", "diagram_b64": data_url}, headers=H(ent))
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["input"]["model_used"] is True and m["input"]["has_diagram"] is True
+    assert captured["b64"] and captured["media"] == "image/png"            # image reached the in-process model
+    assert {c["id"] for c in m["components"]} == {"user", "api", "db"}
+
+
 def test_design_validation(ent):  # noqa: F811
     c = ent["c"]
     assert c.post("/api/v1/threat-model/design", json={}, headers=H(ent)).status_code == 422

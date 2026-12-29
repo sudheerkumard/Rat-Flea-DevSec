@@ -8,3 +8,7 @@ azure-storage-blob>=12.20
 # PDF export of reports is optional: `pip install weasyprint` (needs system libraries pango, cairo,
 # libffi, gdk-pixbuf). It is intentionally not pinned here. Without it, Markdown and HTML export of the
 # threat-model report still work and the PDF endpoint returns a clear 503 naming the dependency.
+# Built-in in-process model (RATFLEA_AI_PROVIDER=builtin) is optional and also not pinned here:
+# `pip install llama-cpp-python huggingface_hub` (llama-cpp-python compiles llama.cpp). Without it the
+# built-in provider reports not-configured; Ollama/local/cloud providers and the no-AI text engine are
+# unaffected. Default model moondream2 downloads once into RATFLEA_AI_MODEL_DIR.

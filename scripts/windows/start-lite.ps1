@@ -3,7 +3,8 @@
 # Community (build from source, no registry login): start-lite.ps1 -LocalAuth -TrustLocalCA -Build
 # Built-in sign-in (loopback HTTPS), published image: start-lite.ps1 -LocalAuth -TrustLocalCA
 # External OIDC/reverse proxy: configure enterprise.env, then start-lite.ps1
-# Enable AI + diagram threat modelling with a local, key-less model (Ollama): start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider ollama -AiModel llava   (run: ollama serve; ollama pull llava)
+# Enable AI + diagram threat modelling, key-less and built in (in-process llama.cpp, no server): start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider builtin   (default model moondream2; needs llama-cpp-python in the image)
+# Or a local, key-less Ollama server: start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider ollama -AiModel llava   (run: ollama serve; ollama pull llava)
 # Or a cloud model: $env:ANTHROPIC_API_KEY='sk-ant-...'; start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider anthropic -AiModel claude-sonnet-5-5 -AiKeyEnv ANTHROPIC_API_KEY
 # Existing local database password mismatch: start-lite.ps1 -LocalAuth -RepairDbAuth -TrustLocalCA
 # Stops only this Compose project and preserves volumes: start-lite.ps1 -Stop
@@ -35,7 +36,7 @@ if ($TrustLocalCA -and -not $LocalAuth) { throw "-TrustLocalCA requires -LocalAu
 if (($AiModel -or $AiKeyEnv -or $AiEndpoint) -and -not $AiProvider) { throw "-AiModel / -AiKeyEnv / -AiEndpoint require -AiProvider (anthropic, openai, azure_openai or local)." }
 if ($AiProvider) {
   if ($Stop) { throw "-AiProvider configures a running deployment; do not combine it with -Stop." }
-  if ($AiProvider -notin @("anthropic", "openai", "azure_openai", "local", "ollama")) { throw "-AiProvider must be one of: anthropic, openai, azure_openai, local, ollama." }
+  if ($AiProvider -notin @("anthropic", "openai", "azure_openai", "local", "ollama", "builtin")) { throw "-AiProvider must be one of: anthropic, openai, azure_openai, local, ollama, builtin." }
 }
 if ($RepairDbAuth -and (-not $LocalAuth -or $Stop)) { throw "-RepairDbAuth is only for explicit local Light Core startup with -LocalAuth, not -Stop." }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -118,7 +119,7 @@ try {
         if ([string]::IsNullOrWhiteSpace($aiKey)) { $aiKey = [Environment]::GetEnvironmentVariable($AiKeyEnv, $scope) }
       }
       if ([string]::IsNullOrWhiteSpace($aiKey)) { throw "Host environment variable '$AiKeyEnv' is empty. Set it to your API key first, e.g.  `$env:$AiKeyEnv = 'sk-...'  then re-run." }
-    } elseif ($AiProvider -notin @("local", "ollama")) {
+    } elseif ($AiProvider -notin @("local", "ollama", "builtin")) {
       throw "-AiProvider $AiProvider needs an API key: pass -AiKeyEnv <HOST_ENV_VAR_NAME> naming a host variable that holds it (never the key itself)."
     }
     Set-EnvVar $EnvFile "RATFLEA_AI_PROVIDER" $AiProvider
@@ -136,6 +137,13 @@ try {
       Write-Host "    ollama serve                 # if it is not already running"
       Write-Host "    ollama pull $omodel          # lightweight vision model (lighter: moondream; better diagrams: llama3.2-vision, qwen2.5vl)"
       Write-Host "Endpoint $AiEndpoint - the API container reaches the host's Ollama via host.docker.internal."
+    }
+    if ($AiProvider -eq "builtin") {
+      $bmodel = if ($AiModel) { $AiModel } else { "moondream2" }
+      Write-Host "Built-in in-process model '$bmodel' - no server, no key. It needs the llama-cpp-python wheel in the API image" -ForegroundColor Yellow
+      Write-Host "(rebuild with it installed) and downloads the GGUF weights (~1.7 GB for moondream2) on first use."
+      Write-Host "Set RATFLEA_AI_MODEL_DIR to a mounted path so the weights persist across restarts, e.g. in enterprise.env:"
+      Write-Host "    RATFLEA_AI_MODEL_DIR=/var/lib/ratflea/models"
     }
   }
 
