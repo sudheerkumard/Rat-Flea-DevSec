@@ -3,6 +3,7 @@
 # Community (build from source, no registry login): start-lite.ps1 -LocalAuth -TrustLocalCA -Build
 # Built-in sign-in (loopback HTTPS), published image: start-lite.ps1 -LocalAuth -TrustLocalCA
 # External OIDC/reverse proxy: configure enterprise.env, then start-lite.ps1
+# Enable AI + diagram threat modelling: $env:ANTHROPIC_API_KEY='sk-ant-...'; start-lite.ps1 -LocalAuth -TrustLocalCA -AiProvider anthropic -AiModel claude-sonnet-5-5 -AiKeyEnv ANTHROPIC_API_KEY
 # Existing local database password mismatch: start-lite.ps1 -LocalAuth -RepairDbAuth -TrustLocalCA
 # Stops only this Compose project and preserves volumes: start-lite.ps1 -Stop
 param(
@@ -13,7 +14,11 @@ param(
   [switch]$Build,
   [string]$Image,
   [switch]$Offline,
-  [ValidateRange(0,65535)][int]$ApiPort = 0
+  [ValidateRange(0,65535)][int]$ApiPort = 0,
+  [string]$AiProvider = "",
+  [string]$AiModel = "",
+  [string]$AiKeyEnv = "",
+  [string]$AiEndpoint = ""
 )
 $ErrorActionPreference = "Stop"
 Write-Host ""
@@ -26,6 +31,11 @@ if ($Build -and $Image) { throw "Use -Build (compile from source) or -Image (a p
 if ($Build -and ($Offline -or $Stop)) { throw "-Build already runs from the locally built image; do not combine it with -Offline or -Stop." }
 . (Join-Path $PSScriptRoot "platform-image.ps1")
 if ($TrustLocalCA -and -not $LocalAuth) { throw "-TrustLocalCA requires -LocalAuth." }
+if (($AiModel -or $AiKeyEnv -or $AiEndpoint) -and -not $AiProvider) { throw "-AiModel / -AiKeyEnv / -AiEndpoint require -AiProvider (anthropic, openai, azure_openai or local)." }
+if ($AiProvider) {
+  if ($Stop) { throw "-AiProvider configures a running deployment; do not combine it with -Stop." }
+  if ($AiProvider -notin @("anthropic", "openai", "azure_openai", "local")) { throw "-AiProvider must be one of: anthropic, openai, azure_openai, local." }
+}
 if ($RepairDbAuth -and (-not $LocalAuth -or $Stop)) { throw "-RepairDbAuth is only for explicit local Light Core startup with -LocalAuth, not -Stop." }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $EnvFile = Join-Path $Root "config\backend\enterprise.env"
@@ -38,6 +48,13 @@ foreach ($name in @("RATFLEA_IDP_FILE", "RATFLEA_PUBLIC_URL", "RATFLEA_LOCAL_AUT
 }
 function Assert-DockerExit([string]$Message) {
   if ($LASTEXITCODE -ne 0) { throw $Message }
+}
+function Set-EnvVar([string]$File, [string]$Name, [string]$Value) {
+  # Set or replace a KEY=VALUE line in the env file without disturbing the other secrets.
+  $lines = @()
+  if (Test-Path -LiteralPath $File) { $lines = @(Get-Content -LiteralPath $File | Where-Object { $_ -notmatch ("^\s*" + [regex]::Escape($Name) + "=") }) }
+  $lines += "$Name=$Value"
+  Set-Content -LiteralPath $File -Value $lines -Encoding ascii
 }
 Push-Location $Root
 try {
@@ -82,6 +99,33 @@ try {
       ) | Set-Content -LiteralPath $EnvFile -Encoding ascii
     } finally { $rng.Dispose() }
     Write-Host "Generated new Light Core secrets in the git-ignored $EnvFile."
+  }
+
+  if ($AiProvider) {
+    # Write the AI model configuration into enterprise.env so the API container reads it. Enables the
+    # AI features (Explain & fix, triage, Ask) and reading an uploaded architecture diagram for the
+    # design-stage threat model. The key value is read from a host environment variable so it never
+    # appears on the command line, and stored in the git-ignored env file alongside the other secrets.
+    if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) { throw "AI configuration needs $EnvFile; run once with -LocalAuth first to create it." }
+    if ($AiProvider -eq "azure_openai" -and -not $AiEndpoint) { throw "-AiProvider azure_openai requires -AiEndpoint https://<resource>.openai.azure.com" }
+    $aiKey = ""
+    if ($AiKeyEnv) {
+      foreach ($scope in @("Process", "User", "Machine")) {
+        if ([string]::IsNullOrWhiteSpace($aiKey)) { $aiKey = [Environment]::GetEnvironmentVariable($AiKeyEnv, $scope) }
+      }
+      if ([string]::IsNullOrWhiteSpace($aiKey)) { throw "Host environment variable '$AiKeyEnv' is empty. Set it to your API key first, e.g.  `$env:$AiKeyEnv = 'sk-...'  then re-run." }
+    } elseif ($AiProvider -ne "local") {
+      throw "-AiProvider $AiProvider needs an API key: pass -AiKeyEnv <HOST_ENV_VAR_NAME> naming a host variable that holds it (never the key itself)."
+    }
+    Set-EnvVar $EnvFile "RATFLEA_AI_PROVIDER" $AiProvider
+    if ($AiModel)    { Set-EnvVar $EnvFile "RATFLEA_AI_MODEL" $AiModel }
+    if ($AiEndpoint) { Set-EnvVar $EnvFile "RATFLEA_AI_ENDPOINT" $AiEndpoint }
+    if ($aiKey) {
+      Set-EnvVar $EnvFile "RATFLEA_AI_KEY" $aiKey
+      Set-EnvVar $EnvFile "RATFLEA_AI_KEY_REF" "env://RATFLEA_AI_KEY"
+    }
+    $modelNote = if ($AiModel) { " (model $AiModel)" } else { " (provider default model)" }
+    Write-Host "AI provider '$AiProvider'$modelNote written to $EnvFile. AI features and diagram-based threat modelling are enabled on the next start." -ForegroundColor Green
   }
 
   if ($LocalAuth) {
