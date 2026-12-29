@@ -14,7 +14,7 @@ function Resolve-PlatformImage([string]$Reference, [switch]$Offline) {
       $pullStatus = $LASTEXITCODE
     } finally { $ErrorActionPreference = $oldPreference }
     if ($pullStatus -ne 0) {
-      throw "Could not pull $Reference. Existing containers and volumes were not changed. Check registry access/CI, or explicitly select a known-good local image with -Image and -Offline."
+      throw "Could not pull $Reference. Existing containers and volumes were not changed. The Community edition has no published image, so build it from source by re-running with -Build. (For a prebuilt image instead, check registry access/CI, or pass a known-good local image with -Image and -Offline.)"
     }
   }
   $json = (& docker image inspect --format '{{json .RepoDigests}}' $Reference) -join ""
