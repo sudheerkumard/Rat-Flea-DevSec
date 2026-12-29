@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+apiVersion: v2
+name: ratflea
+description: RAT Flea DevSec Platform (API + console)
+type: application
+version: 2.0.0
+appVersion: "2.0.0"

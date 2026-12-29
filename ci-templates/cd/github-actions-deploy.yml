@@ -1,0 +1,39 @@
+# RAT Flea DevSec — CD gate for GitHub Actions. Deploy only commits that passed the security gate, from a protected environment.
+# RATFLEA_CLI_PACKAGE: the RAT Flea DevSec CLI to install, e.g.
+# git+https://github.com/sudheerkumard/Rat-Flea-DevSec@v2.0.0 or a wheel on your internal package index
+name: deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write          # cloud login with OIDC federation, no long-lived keys
+jobs:
+  deploy-production:
+    runs-on: ubuntu-latest
+    environment: production  # required reviewers + wait timer are configured on the environment
+    steps:
+      - name: RAT Flea DevSec deployment gate
+        run: |
+          pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+          ratflea gate --repo "${{ github.event.repository.name }}" --commit "${{ github.sha }}" --environment production
+        env:
+          RATFLEA_SERVER: ${{ vars.RATFLEA_SERVER }}
+          RATFLEA_API_KEY: ${{ secrets.RATFLEA_API_KEY }}
+      - name: Verify image signature
+        run: |
+          cosign verify "$IMAGE" --certificate-identity-regexp "https://github.com/${{ github.repository }}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}@${{ needs.build.outputs.digest || vars.IMAGE_DIGEST }}
+      - name: Deploy, verify health, and auto-roll-back on failure
+        # the deploy and rollback commands live in .ratflea/deploy.yaml (see deploy.example.yaml); on a failed deploy or
+        # health check this restores the platform's last-good version and records the outcome (DORA, change closure).
+        run: |
+          pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+          ratflea apply --repo "${{ github.event.repository.name }}" --stage production --environment prod-k8s \
+            --artifact "${{ needs.build.outputs.digest || vars.IMAGE_DIGEST }}" --commit "${{ github.sha }}" \
+            --watch-seconds 120 --interval 10 --max-failures 2 --auto-rollback --exclude "${{ github.sha }}"
+        env:
+          RATFLEA_SERVER: ${{ vars.RATFLEA_SERVER }}
+          RATFLEA_API_KEY: ${{ secrets.RATFLEA_API_KEY }}

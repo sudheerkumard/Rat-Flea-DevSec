@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+#
+# Build override. Add this file ONLY when you intend to build the platform image from source. A source build compiles
+# the bundled scanners (Trivy, Checkov, Opengrep) and, with ADVISORY_PACK=1, the offline advisory database, so the
+# first build takes 30-60 minutes. Normal operation never needs it: the enterprise and lite compose files run the
+# published image, which pulls in minutes, so an ordinary `up` can never start a surprise compile.
+#
+##   Set RATFLEA_ENTERPRISE_IMAGE=ratflea-platform:local-enterprise and RATFLEA_PLATFORM_PULL_POLICY=missing before building.
+#   docker compose -f docker-compose.enterprise.yml -f docker-compose.build.yml build ratflea-api
+#   docker compose -f docker-compose.enterprise.yml --env-file config/backend/enterprise.env up -d
+#
+# The build tags the local image that migrate and the worker reuse.
+name: rat-flea-devsec
+services:
+  ratflea-api:
+    pull_policy: missing
+    build:
+      context: .
+      args:
+        # 0 leaves the offline advisory pack out (minutes instead of an hour; advisories then come from the online
+        # service, or from `ratflea advisories download`). 1 bundles it for air-gapped use.
+        ADVISORY_PACK: ${RATFLEA_ADVISORY_PACK:-0}
+        PLATFORM_PACK: ${RATFLEA_PLATFORM_PACK:-1}
+        # 0 fetches Trivy's official prebuilt binary (minutes); 1 compiles it from source (supply-chain hardened, but
+        # needs Go module downloads that a throttled or HTTPS-inspected network can stall for hours). The install path
+        # defaults to the fast binary; set RATFLEA_TRIVY_FROM_SOURCE=1 (optionally RATFLEA_GOPROXY=<mirror>) to harden.
+        TRIVY_FROM_SOURCE: ${RATFLEA_TRIVY_FROM_SOURCE:-0}
+        GOPROXY: ${RATFLEA_GOPROXY:-https://proxy.golang.org,direct}

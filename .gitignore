@@ -1,0 +1,28 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+sales/*.pdf
+node_modules/
+
+# Local secrets — never commit
+config/backend/ratflea.env
+*.env.local
+demo/.demo.*
+.venv/
+
+# enterprise Compose secrets
+config/backend/enterprise.env
+docs/enterprise/diagrams/.mermaid.json
+site/
+
+# Corporate CA certificates added locally for container builds (config/certs/README.md)
+config/certs/*.crt
+config/certs/*.pem
+sales/whitepaper/RF-*/
+
+# laptop licence keys created by scripts/windows/start-enterprise.ps1 (never ship them in an image)
+backend/app/licensing_keys/nerve-local-*.pem

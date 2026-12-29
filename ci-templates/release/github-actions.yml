@@ -1,0 +1,162 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — secure release pipeline for GitHub Actions: build → tests and coverage → security scans →
+# image scan and signing → QA gate (+ approval) → deploy QA → live application / API test (DAST, pen-test style
+# active checks) against QA → production gate (+ two approvals, pen-test evidence) → deploy production.
+#
+# Every gate is decided by RAT Flea DevSec for the exact commit: stage rules (security, quality, DAST, pen test,
+# approvals) are set in the console under Releases. A step fails closed when the platform cannot be reached.
+# Copy to .github/workflows/release.yml. Pin every `uses:` to a commit SHA in your organisation.
+# Variables: RATFLEA_SERVER, RATFLEA_CLI_PACKAGE, QA_URL, ACR_NAME; secret: RATFLEA_API_KEY (an "integration" API key).
+# The GitHub environments qa and production can add GitHub's own reviewers on top of RAT Flea DevSec approvals.
+# Enterprise edition: install your GitHub App as a deployment protection rule on these environments instead, and the
+# deploy jobs themselves wait for the release gate (no promote steps needed); see docs/enterprise/CHANGE-CONTROL.md.
+name: secure-release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false            # never cancel a release half-way
+env:
+  RATFLEA_SERVER: ${{ vars.RATFLEA_SERVER }}
+  RATFLEA_API_KEY: ${{ secrets.RATFLEA_API_KEY }}
+  APP: ${{ github.event.repository.name }}
+
+jobs:
+  build-test:                          # quality gate evidence: unit tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - name: Build and run tests with coverage (replace with your build)
+        run: |
+          # examples: mvn -B verify (JaCoCo) · npm ci && npm test -- --coverage (lcov) · pytest --junitxml=junit.xml --cov --cov-report=xml
+          make test
+      - name: Upload test results and coverage to RAT Flea DevSec
+        if: always()                   # failed tests are evidence too: the QA gate will block on them
+        run: ratflea quality --repo "$APP" --junit "**/TEST-*.xml" --junit "**/junit*.xml" --coverage "**/coverage.xml" --coverage "**/lcov.info" --coverage "**/jacoco.xml"
+
+  security-scan:                       # code analysis: SAST, SCA, secrets, IaC, pipeline, supply chain, licences, AI, mobile, privacy
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }       # secrets in git history
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - name: Scan and upload (the PR / commit gate)
+        run: ratflea scan . --server "$RATFLEA_SERVER" --policy .ratflea/policy.yaml --sarif ratflea.sarif --sbom sbom.cdx.json --fail-on block
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with: { sarif_file: ratflea.sarif, category: ratflea }
+
+  image:                               # vulnerability scanning of the built image, then sign it
+    needs: [build-test, security-scan]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write, id-token: write }
+    outputs: { digest: "${{ steps.build.outputs.digest }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: build
+        uses: docker/build-push-action@v6
+        with: { push: true, tags: "${{ vars.ACR_NAME }}.azurecr.io/${{ github.event.repository.name }}:${{ github.sha }}", provenance: mode=max, sbom: true }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - name: Container image scan
+        run: ratflea scan --image "${{ vars.ACR_NAME }}.azurecr.io/$APP@${{ steps.build.outputs.digest }}" --server "$RATFLEA_SERVER" --fail-on block
+
+  package:                             # zip / NuGet / DACPAC outputs (delete this job if you only ship container images)
+    needs: [build-test, security-scan]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }     # id-token: keyless signing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - uses: sigstore/cosign-installer@v3
+      - run: echo "build the packages here (dotnet pack, msbuild /t:Package, zip -r dist/app.zip)"
+      - name: Register and sign what was built
+        run: ratflea artifact register --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --sign cosign --identity "github.com/${{ github.repository }}/.*"
+      - name: Seal the release manifest (application, database and infrastructure items with their digests)
+        run: ratflea manifest create --repo "$APP" --version "${{ github.run_number }}" --item "dist/*.zip=application" --item "out/*.nupkg=application" --item "out/*.dacpac=database"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            dist/*
+            out/*
+
+  qa-gate:                             # security + quality gate and one approval before QA
+    needs: [image, package]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - run: ratflea promote --repo "$APP" --stage qa --wait 3600 --note "run ${{ github.run_id }}"
+
+  deploy-qa:
+    needs: qa-gate
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - run: echo "deploy ${{ needs.image.outputs.digest }} to QA (helm upgrade / az webapp / kubectl …)"
+
+  dast-qa:                             # live application and API testing against QA, including authorised active attacks
+    needs: deploy-qa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - name: DAST (crawl, authentication, authorisation between users, active checks)
+        env:
+          RATFLEA_DAST_AUTH: ${{ secrets.QA_TEST_TOKEN }}
+        run: ratflea dast --target "${{ vars.QA_URL }}" --openapi openapi.json --name "$APP-qa" --crawl --active --authorized --server "$RATFLEA_SERVER" --fail-on never
+
+  production-gate:                     # all gates again, DAST of QA, pen-test evidence, two MFA approvals
+    needs: dast-qa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - run: ratflea promote --repo "$APP" --stage production --dast-target "$APP-qa" --target prod-azure --target prod-onprem --window-start "${{ vars.CHANGE_WINDOW_START }}" --window-end "${{ vars.CHANGE_WINDOW_END }}" --wait 86400 --note "run ${{ github.run_id }}"
+
+  deploy-production:
+    needs: production-gate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: packages }
+      - name: Check the packages are what the pipeline built (exit 1 blocks the deployment)
+        run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}" && ratflea artifact verify --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --require-signed
+      - name: Check what is about to be deployed is exactly the approved manifest
+        run: ratflea manifest verify --repo "$APP" --item "dist/*.zip" --item "out/*.nupkg" --item "out/*.dacpac"
+      # deploy with the real command from .ratflea/deploy.yaml, verify health for two minutes, and auto-roll-back to the
+      # platform's last-good version on a failed deploy or health check. The outcome is recorded (DORA, change closure).
+      - run: |
+          ratflea apply --repo "$APP" --stage production --environment production \
+            --artifact "${{ needs.image.outputs.digest }}" \
+            --watch-seconds 120 --interval 10 --max-failures 2 --auto-rollback --exclude "$GITHUB_SHA"
+
+  # a safety net if the job above is cancelled/killed before its own auto-rollback can run
+  rollback-production:
+    needs: deploy-production
+    if: failure()
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.RATFLEA_CLI_PACKAGE }}"
+      - run: ratflea rollback --repo "$APP" --stage production --environment production --exclude "$GITHUB_SHA"

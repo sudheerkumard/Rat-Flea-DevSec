@@ -1,0 +1,107 @@
+{
+ "_note": "Counts of true and false findings per rule on labelled benchmark code. See calibration.py. Rebuild with scripts/benchmark/fit_rule_precision.py.",
+ "fitted_on": [
+  "BenchmarkPython"
+ ],
+ "cases_used": "even",
+ "built": "2026-12-19",
+ "labels": "true = real-vulnerability case and same or equivalent CWE; false = any other finding in a labelled case",
+ "rules": {
+  "BANDIT-B102": [
+   0,
+   15
+  ],
+  "BANDIT-B307": [
+   0,
+   13
+  ],
+  "BANDIT-B314": [
+   0,
+   27
+  ],
+  "BANDIT-B317": [
+   0,
+   14
+  ],
+  "BANDIT-B318": [
+   0,
+   14
+  ],
+  "BANDIT-B324": [
+   17,
+   0
+  ],
+  "BANDIT-B506": [
+   0,
+   4
+  ],
+  "RF-SAST-003": [
+   1,
+   5
+  ],
+  "RF-SAST-005": [
+   17,
+   0
+  ],
+  "RF-SAST-006": [
+   7,
+   4
+  ],
+  "RF-SAST-067": [
+   7,
+   13
+  ],
+  "ratflea.python.code-injection": [
+   5,
+   10
+  ],
+  "ratflea.python.command-injection": [
+   3,
+   0
+  ],
+  "ratflea.python.insecure-deserialisation": [
+   2,
+   3
+  ],
+  "ratflea.python.insecure-session-cookie": [
+   14,
+   0
+  ],
+  "ratflea.python.ldap-injection": [
+   4,
+   1
+  ],
+  "ratflea.python.open-redirect": [
+   5,
+   4
+  ],
+  "ratflea.python.path-traversal": [
+   7,
+   20
+  ],
+  "ratflea.python.sql-injection": [
+   1,
+   0
+  ],
+  "ratflea.python.trust-boundary": [
+   3,
+   1
+  ],
+  "ratflea.python.weak-random": [
+   48,
+   0
+  ],
+  "ratflea.python.xpath-injection": [
+   7,
+   14
+  ],
+  "ratflea.python.xss": [
+   5,
+   41
+  ],
+  "ratflea.python.xxe": [
+   5,
+   70
+  ]
+ }
+}

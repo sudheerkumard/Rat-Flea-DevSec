@@ -1,0 +1,7 @@
+- id: rat-flea-devsec
+  name: RAT Flea DevSec pre-commit scan
+  description: Secrets, code, configuration, pipeline, supply-chain and AI agent checks on staged files.
+  entry: ratflea precommit
+  language: python
+  pass_filenames: false
+  stages: [pre-commit]

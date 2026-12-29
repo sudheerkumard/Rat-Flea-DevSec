@@ -1,0 +1,37 @@
+# RAT Flea DevSec — Argo CD PreSync hook (Helm chart template). The sync stops if the commit being deployed is blocked by
+# policy or was never scanned. Copy to your chart's templates/ and pass the revision from the Argo CD Application:
+#
+#   spec:
+#     source:
+#       helm:
+#         parameters:
+#           - name: ratfleaGate.commit
+#             value: $ARGOCD_APP_REVISION        # Argo CD build environment variable
+#
+# Secret (once per namespace):
+#   kubectl create secret generic ratflea-gate --from-literal=RATFLEA_SERVER=https://ratflea.example.com \
+#     --from-literal=RATFLEA_API_KEY=<integration API key>
+{{- if .Values.ratfleaGate.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: ratflea-gate-
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: gate
+          image: {{ .Values.ratfleaGate.image | quote }}          # e.g. ghcr.io/<owner>/ratflea-cli@sha256:...
+          args: ["gate", "--repo", {{ .Values.ratfleaGate.repo | quote }}, "--commit", {{ .Values.ratfleaGate.commit | quote }},
+                 "--environment", {{ .Values.ratfleaGate.environment | default .Release.Namespace | quote }}]
+          envFrom: [{ secretRef: { name: ratflea-gate } }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { limits: { cpu: 200m, memory: 128Mi } }
+{{- end }}

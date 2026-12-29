@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# Local / customer demo:  docker compose up --build   →  http://localhost:8080
+# Its own project name so the throwaway demo never collides with the enterprise or light-core stack (orphaned
+# containers, a fight over port 8080) when both are tried on one machine.
+name: ratflea-devsec-demo
+services:
+  ratflea-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    image: ghcr.io/sudheerkumard/ratflea-devsec-demo:2.0.0
+    ports: ["127.0.0.1:8080:8080"]   # demo binds to localhost only
+    env_file:
+      - ${RATFLEA_ENV_FILE:-config/backend/ratflea.env.demo}
+    environment:
+      RATFLEA_CONSOLE_PATH: /opt/ratflea/demo/offline/RAT-Flea-DevSec-Demo-Console.html
+      RATFLEA_LIVE_SCAN_ROOT: /opt/ratflea
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped

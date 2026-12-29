@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec secure pipeline — Bitbucket Pipelines
+image: ghcr.io/sudheerkumard/ratflea-cli@sha256:REPLACE_WITH_DIGEST
+pipelines:
+  pull-requests:
+    '**':
+      - step: { name: RAT Flea DevSec scan, script: [ratflea scan . --policy .ratflea/policy.yaml --sarif ratflea.sarif --fail-on block], artifacts: [ratflea.sarif] }
+  branches:
+    main:
+      - step: { name: RAT Flea DevSec scan, script: [ratflea scan . --policy .ratflea/policy.yaml --sbom sbom.cdx.json --json ratflea.json --fail-on block], artifacts: [sbom.cdx.json, ratflea.json] }
+      - step: { name: Build, sign & attest, oidc: true, services: [docker], script: [docker build -t $REGISTRY/app:$BITBUCKET_COMMIT ., docker push $REGISTRY/app:$BITBUCKET_COMMIT, ratflea attest --image $REGISTRY/app:$BITBUCKET_COMMIT --sbom sbom.cdx.json }

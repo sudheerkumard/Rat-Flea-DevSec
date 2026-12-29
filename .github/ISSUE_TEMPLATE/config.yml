@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the documentation
+    url: https://devsec.ratfleacyber.com/
+    about: Features, architecture, data flow and guides.
+  - name: Report a security vulnerability
+    url: https://github.com/sudheerkumard/Rat-Flea-DevSec/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.

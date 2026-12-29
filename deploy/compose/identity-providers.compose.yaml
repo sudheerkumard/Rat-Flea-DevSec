@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Sudheer Kumar. SPDX-License-Identifier: AGPL-3.0-only.
+# Identity provider for the enterprise Compose stack (bundled Keycloak).
+providers:
+  - name: keycloak
+    type: keycloak
+    display_name: Sign in with RAT Flea DevSec SSO
+    issuer: https://auth.localtest.me:8444/realms/ratflea
+    client_id: ratflea-console
+    client_secret_ref: env://RATFLEA_OIDC_CLIENT_SECRET
+    audiences: [ratflea-console, ratflea-api]
+    allowed_clients: [ratflea-mcp]          # AI assistants signing in through the MCP gateway
+    require_mfa: true
+    role_mapping:
+      ratflea-tenant-admin: tenant_admin
+      ratflea-security-lead: security_lead
+      ratflea-developer: developer
+      ratflea-auditor: auditor
+      ratflea-policy-approver: policy_approver
+      ratflea-viewer: viewer

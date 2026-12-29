@@ -1,0 +1,68 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec CLI image for CI runners: built-in engines + the deep-scanning toolchain (Opengrep with the RAT Flea
+# rule pack, Trivy, Checkov, Bandit, Cosign). Pin these base images by digest in your registry mirror.
+FROM aquasec/trivy:0.77.0 AS trivy
+FROM gcr.io/projectsigstore/cosign:v2.4.1 AS cosign
+# ---------- advisory pack: offline vulnerability data for every component type (see docs/OFFLINE-ADVISORY-PACK.md) ----------
+# --build-arg ADVISORY_PACK=0 leaves it out; PLATFORM_PACK=0 keeps only application ecosystems (no OS, NVD, drivers)
+FROM python:3.12-slim AS advisories
+ARG ADVISORY_PACK=1
+ARG PLATFORM_PACK=1
+COPY config/certs/ /tmp/extra-ca/
+COPY scripts/build_offline_pack.sh scripts/build_advisory_pack.py scripts/build_os_pack.py scripts/build_cpe_pack.py scripts/build_driver_pack.py /tmp/pack/
+COPY engine/ratflea_engine/ospkg.py /tmp/engine/ratflea_engine/ospkg.py
+RUN mkdir -p /out && if [ "$ADVISORY_PACK" = "1" ]; then \
+      if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi; \
+      apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+   && WORK=/tmp/work PLATFORM="$PLATFORM_PACK" sh /tmp/pack/build_offline_pack.sh /out \
+   && rm -rf /tmp/work /var/lib/apt/lists/*; fi
+# ---------- licence database: shipped with the engine; --build-arg LICENCE_REFRESH=1 downloads a fresher copy ----------
+FROM python:3.12-slim AS licences
+ARG LICENCE_REFRESH=0
+ARG LICENCE_TOP=5000
+COPY config/certs/ /tmp/extra-ca/
+COPY scripts/build_licence_pack.py /tmp/pack/
+COPY engine/ratflea_engine/license_policy.py engine/ratflea_engine/licence_db.py /tmp/engine/ratflea_engine/
+RUN mkdir -p /out && if [ "$LICENCE_REFRESH" = "1" ]; then \
+      if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi; \
+      LICENCE_TOP="$LICENCE_TOP" python /tmp/pack/build_licence_pack.py /out || echo "offline licence database skipped"; fi
+
+# ratflea:ignore[RF-IAC-011] -- batch CLI image: runs one scan and exits, there is no long-running service to health-check
+FROM python:3.12-slim
+ARG TARGETARCH
+ARG OPENGREP_VERSION=1.33.0
+ARG OPENGREP_SHA256_AMD64=2545812755572e1355ea60f96288f82a26eebed7fc8b512430d49d5667214c24
+ARG OPENGREP_SHA256_ARM64=d58d332649c347678431647661d83f151aa81a0871648228e16a5767117dff92
+ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt RATFLEA_CACHE_DIR=/tmp/ratflea-cache
+# Networks that inspect HTTPS: trust the company root certificates placed in config/certs (see its README)
+COPY config/certs/ /tmp/extra-ca/
+RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
+# unsquashfs: unpack squashfs root filesystems inside firmware images
+RUN apt-get update && apt-get install -y --no-install-recommends squashfs-tools && rm -rf /var/lib/apt/lists/*
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) asset=opengrep_manylinux_x86;     sum="$OPENGREP_SHA256_AMD64" ;; \
+      arm64) asset=opengrep_manylinux_aarch64; sum="$OPENGREP_SHA256_ARM64" ;; \
+      *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && python -c "import urllib.request,sys;urllib.request.urlretrieve(sys.argv[1], '/usr/local/bin/opengrep')" \
+      "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}" \
+ && echo "${sum}  /usr/local/bin/opengrep" | sha256sum -c - && chmod 0555 /usr/local/bin/opengrep
+RUN python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-cache-dir "checkov==3.4.11" \
+ && ln -s /opt/checkov/bin/checkov /usr/local/bin/checkov && useradd -u 10001 -m ratflea
+COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
+COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
+WORKDIR /opt/ratflea
+COPY pyproject.toml .
+COPY engine engine
+COPY --from=advisories /out /opt/ratflea/advisories
+COPY --from=licences /out/ /opt/ratflea/advisories/
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/rat-flea-devsec/
+COPY docs/legal /usr/share/doc/rat-flea-devsec/legal
+RUN pip install --no-cache-dir ".[taint]" && rm -rf /root/.cache
+USER 10001
+WORKDIR /src
+# One-shot command-line tool: it runs and exits, so there is no service to probe.
+HEALTHCHECK NONE
+ENTRYPOINT ["ratflea"]

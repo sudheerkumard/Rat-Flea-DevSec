@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# Helm override for a customer self-hosted deployment:
+#   helm upgrade --install ratflea deploy/helm/ratflea -n rat-flea-devsec --create-namespace \
+#        -f config/deploy/values-customer.example.yaml
+# Everything not listed here keeps the hardened defaults in deploy/helm/ratflea/values.yaml.
+image:
+  repository: registry.customer.example/nerve/ratflea
+  tag: "2.0.0"
+  digest: ""                 # set sha256:... so the platform itself passes signed-image admission control
+publicUrl: https://ratflea.customer.example
+trustedProxies: "10.244.0.0/16"
+
+# Customer IdP — Entra ID shown; Keycloak, Okta, Auth0, Ping, Google or any OIDC provider work the same way.
+identityProviders:
+  providers:
+    - name: entra
+      type: entra
+      display_name: Sign in with Microsoft
+      issuer: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0
+      client_id: 11111111-1111-1111-1111-111111111111
+      client_secret_ref: env://RATFLEA_OIDC_CLIENT_SECRET
+      audiences: ["11111111-1111-1111-1111-111111111111", "api://rat-flea-devsec"]
+      require_mfa: true      # enforced by a Conditional Access policy; RAT Flea verifies the `amr` claim
+      role_mapping:
+        RatFlea.TenantAdmin: tenant_admin
+        RatFlea.SecurityLead: security_lead
+        RatFlea.Developer: developer
+        RatFlea.Auditor: auditor
+        RatFlea.Viewer: viewer
+
+externalSecret:
+  enabled: true
+  secretStoreRef: { kind: ClusterSecretStore, name: azure-keyvault }
+  remoteKeyPrefix: rat-flea-devsec-prod
+
+serviceAccount:
+  annotations:
+    azure.workload.identity/client-id: 22222222-2222-2222-2222-222222222222
+
+evidence:
+  store: azblob://custratfleaevidence/evidence/prod
+
+ingress:
+  host: ratflea.customer.example
+  tlsSecret: ratflea-tls
+  certManager: { enabled: true, clusterIssuer: corp-ca-issuer }
+
+networkPolicy:
+  databaseCidr: 10.40.8.0/27
+  egressHttpsCidrs: ["10.40.0.0/16"]     # all egress via the corporate proxy / private endpoints
+
+backup:
+  destination: azblob://custratfleabackup/postgres/prod
+  serviceAccountAnnotations:
+    azure.workload.identity/client-id: 33333333-3333-3333-3333-333333333333

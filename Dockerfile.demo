@@ -1,0 +1,42 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# Local-only demo image. Never use this image for customer production deployments.
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH=/venv/bin:$PATH \
+    RATFLEA_MODE=demo RATFLEA_DEMO_OPEN=true RATFLEA_SEED_DEMO_DATA=true \
+    RATFLEA_CONSOLE_PATH=/opt/ratflea/demo/offline/RAT-Flea-DevSec-Demo-Console.html \
+    RATFLEA_LIVE_SCAN_ROOT=/opt/ratflea
+ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+# Networks that inspect HTTPS: trust the company root certificates placed in config/certs (see its README)
+COPY config/certs/ /tmp/extra-ca/
+RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
+RUN python -m venv /venv
+WORKDIR /opt/ratflea
+COPY backend/requirements.lock /tmp/requirements.lock
+RUN /venv/bin/pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock \
+ && /venv/bin/pip uninstall -y pip setuptools wheel
+COPY engine engine
+COPY backend backend
+COPY console console
+COPY config config
+COPY policies policies
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/rat-flea-devsec/
+COPY docs/legal /usr/share/doc/rat-flea-devsec/legal
+COPY demo/vulnerable-app demo/vulnerable-app
+COPY demo/vulnerable-api demo/vulnerable-api
+COPY demo/cloud demo/cloud
+COPY scripts/build_console.py scripts/build_console.py
+COPY deploy/docker/entrypoint.sh /usr/local/bin/ratflea
+RUN chmod 0555 /usr/local/bin/ratflea \
+ && python scripts/build_console.py \
+ && groupadd --gid 10001 ratflea \
+ && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin ratflea \
+ && chown -R root:root /opt/ratflea \
+ && chmod -R a-w /opt/ratflea
+USER 10001:10001
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
+  CMD python -c "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2).status==200 else 1)"
+ENTRYPOINT ["/usr/local/bin/ratflea"]
+CMD ["api"]

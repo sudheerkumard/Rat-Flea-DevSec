@@ -1,0 +1,66 @@
+{{/* Copyright (c) 2026 Sudheer Kumar. SPDX-License-Identifier: AGPL-3.0-only.
+     Prometheus Operator integration (monitoring.coreos.com CRDs). */}}
+{{- if .Values.monitoring.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "ratflea.name" . }}-api
+  labels: {{- include "ratflea.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api }
+  endpoints: [{ port: http, path: /metrics, interval: {{ .Values.monitoring.serviceMonitor.interval }} }]
+{{- end }}
+{{- if .Values.monitoring.prometheusRule.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "ratflea.name" . }}-alerts
+  labels: {{- include "ratflea.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: ratflea.availability
+      rules:
+        - alert: RatFleaApiDown
+          expr: absent(up{job=~".*ratflea.*"} == 1)
+          for: 5m
+          labels: { severity: critical }
+          annotations: { summary: "RAT Flea DevSec API has no healthy targets" }
+        - alert: RatFleaHigh5xxRate
+          expr: sum(rate(ratflea_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(ratflea_http_requests_total[5m])), 1) > 0.02
+          for: 10m
+          labels: { severity: warning }
+          annotations: { summary: "More than 2% of RAT Flea DevSec requests are failing" }
+        - alert: RatFleaSlowRequests
+          expr: histogram_quantile(0.95, sum by (le) (rate(ratflea_http_request_seconds_bucket[5m]))) > 1.5
+          for: 15m
+          labels: { severity: warning }
+          annotations: { summary: "RAT Flea DevSec p95 latency above 1.5s" }
+    - name: ratflea.security
+      rules:
+        - alert: RatFleaAuthFailureSpike
+          expr: sum(rate(ratflea_http_requests_total{status="401"}[5m])) > 5
+          for: 10m
+          labels: { severity: warning }
+          annotations: { summary: "Sustained authentication failures — possible credential stuffing or IdP misconfiguration" }
+        - alert: RatFleaCrossTenantProbing
+          expr: sum(rate(ratflea_http_requests_total{status="404",route=~"/api/findings/.*|/api/v1/evidence/.*"}[10m])) > 2
+          for: 10m
+          labels: { severity: warning }
+          annotations: { summary: "Elevated not-found on object routes — investigate for id enumeration" }
+        - alert: RatFleaLicenseExpiring
+          expr: min(ratflea_license_days_remaining) < 30
+          for: 1h
+          labels: { severity: warning }
+          annotations: { summary: "RAT Flea DevSec licence expires within 30 days — contact the RAT Flea DevSec product owner to renew" }
+        - alert: RatFleaLicenseRestricted
+          expr: min(ratflea_license_usable) == 0
+          for: 5m
+          labels: { severity: critical }
+          annotations: { summary: "RAT Flea DevSec licence is missing, invalid or past grace — new scans are paused, data stays readable" }
+        - alert: RatFleaBackupMissing
+          expr: time() - max(kube_cronjob_status_last_successful_time{cronjob=~".*ratflea.*backup"}) > 93600
+          labels: { severity: critical }
+          annotations: { summary: "No successful RAT Flea DevSec database backup in 26 hours" }
+{{- end }}

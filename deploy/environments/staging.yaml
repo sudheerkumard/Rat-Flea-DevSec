@@ -1,0 +1,66 @@
+# RAT Flea DevSec staging environment.
+# Keep identity, database, evidence storage and secret paths isolated from development and production.
+image:
+  repository: ghcr.io/sudheerkumard/rat-flea-devsec
+  tag: "1.5.0"
+  digest: ""
+mode: enterprise
+replicaCount: 2
+workers: 2
+publicUrl: https://ratflea-staging.example.invalid
+trustedProxies: "REPLACE_WITH_STAGING_INGRESS_CIDR"
+identityProviders:
+  providers:
+    - name: staging-idp
+      type: entra
+      display_name: "Staging SSO"
+      issuer: https://login.microsoftonline.com/REPLACE_WITH_STAGING_TENANT_ID/v2.0
+      client_id: REPLACE_WITH_STAGING_CLIENT_ID
+      client_secret_ref: env://RATFLEA_OIDC_CLIENT_SECRET
+      audiences: [REPLACE_WITH_STAGING_CLIENT_ID, api://ratflea-staging]
+      tenant_claim: tenant
+      require_mfa: true
+      role_mapping:
+        RatFlea.TenantAdmin: tenant_admin
+        RatFlea.SecurityLead: security_lead
+        RatFlea.Developer: developer
+        RatFlea.Auditor: auditor
+        RatFlea.Viewer: viewer
+externalSecret:
+  enabled: true
+  secretStoreRef: { kind: ClusterSecretStore, name: ratflea-staging }
+  remoteKeyPrefix: rat-flea-devsec/staging
+secrets:
+  name: ratflea-staging-secrets
+serviceAccount:
+  create: true
+  annotations:
+    azure.workload.identity/client-id: REPLACE_WITH_STAGING_AZURE_CLIENT_ID
+evidence:
+  store: azblob://REPLACE_WITH_STAGING_STORAGE_ACCOUNT/ratflea/evidence
+  persistence: { enabled: false, size: 50Gi, storageClass: "" }
+ingress:
+  enabled: true
+  host: ratflea-staging.example.invalid
+  tlsSecret: ratflea-staging-tls
+  certManager: { enabled: true, clusterIssuer: letsencrypt-staging }
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+  monitoringNamespace: monitoring
+  databaseCidr: REPLACE_WITH_STAGING_DATABASE_CIDR
+  egressHttpsCidrs: ["REPLACE_WITH_STAGING_EGRESS_CIDR"]
+autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4, targetCPU: 70 }
+podDisruptionBudget: { enabled: true, minAvailable: 1 }
+topologySpread: true
+monitoring:
+  serviceMonitor: { enabled: false, interval: 30s }
+  prometheusRule: { enabled: false }
+backup:
+  enabled: true
+  image: ghcr.io/sudheerkumard/rat-flea-devsec-backup:1.5.0
+  serviceAccountAnnotations:
+    azure.workload.identity/client-id: REPLACE_WITH_STAGING_BACKUP_AZURE_CLIENT_ID
+  schedule: "17 2 * * *"
+  destination: azblob://REPLACE_WITH_STAGING_BACKUP_ACCOUNT/postgres
+  retentionDays: 14
