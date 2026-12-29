@@ -625,6 +625,56 @@
       "rule": "RF-IAC-109",
       "file": "deploy/k8s/workloads.yaml",
       "line": 7
+    },
+    {
+      "rule": "ratflea.taint.csharp.redirect",
+      "file": "coverage/Extra.cs",
+      "line": 5
+    },
+    {
+      "rule": "ratflea.taint.csharp.ssrf",
+      "file": "coverage/Extra.cs",
+      "line": 4
+    },
+    {
+      "rule": "ratflea.taint.go.ssrf",
+      "file": "coverage/extra.go",
+      "line": 3
+    },
+    {
+      "rule": "ratflea.taint.java.path",
+      "file": "coverage/Extra.java",
+      "line": 3
+    },
+    {
+      "rule": "ratflea.taint.java.redirect",
+      "file": "coverage/Extra.java",
+      "line": 5
+    },
+    {
+      "rule": "ratflea.taint.javascript.nosql",
+      "file": "coverage/extra.js",
+      "line": 4
+    },
+    {
+      "rule": "ratflea.taint.javascript.ssrf",
+      "file": "coverage/extra.js",
+      "line": 5
+    },
+    {
+      "rule": "ratflea.taint.php.path",
+      "file": "coverage/extra.php",
+      "line": 2
+    },
+    {
+      "rule": "ratflea.taint.php.redirect",
+      "file": "coverage/extra.php",
+      "line": 4
+    },
+    {
+      "rule": "ratflea.taint.php.ssrf",
+      "file": "coverage/extra.php",
+      "line": 3
     }
   ]
 }

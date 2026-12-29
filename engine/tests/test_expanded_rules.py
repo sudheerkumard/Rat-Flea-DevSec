@@ -25,6 +25,16 @@ VULN = {
     "lfi.php": '$d = file_get_contents($_GET["f"]);\n',           # RF-SAST-108
     "hash.cs": 'var h = MD5.Create();\n',                         # RF-SAST-109
     "pwd.py": 'password = hashlib.md5(pw).hexdigest()\n',         # RF-SAST-110
+    "ssrf.java": 'URL u = new URL(request.getParameter("url"));\n',  # RF-SAST-111
+    "redir.java": 'response.sendRedirect(request.getParameter("next"));\n',  # RF-SAST-112
+    "loginj.py": 'logging.info("user " + request.args["u"])\n',   # RF-SAST-113
+    "xpath.java": 'nodes = xp.evaluate("//u[@id=\'" + id + "\']", doc);\n',  # RF-SAST-114
+    "iv.java": 'var iv = new IvParameterSpec("1234567890123456".getBytes());\n',  # RF-SAST-115
+    "rsa.py": 'key = rsa.generate_private_key(public_exponent=65537, key_size=1024)\n',  # RF-SAST-116
+    "verify.java": 'conn.setHostnameVerifier((h, s) -> true);\n',  # RF-SAST-117
+    "mass.rb": 'user.update_attributes(params[:user])\n',          # RF-SAST-118
+    "proto.js": 'obj["__proto__"]["admin"] = true\n',             # RF-SAST-119
+    "timing.py": 'if token == provided_token:\n    pass\n',       # RF-SAST-120
     "main.tf": (
         'acl = "public-read"\n'                                   # RF-IAC-100
         'storage_encrypted = false\n'                            # RF-IAC-101
@@ -58,6 +68,16 @@ CLEAN = {
     "lfi.php": '$d = file_get_contents("/etc/app/config.ini");\n',
     "hash.cs": 'var h = SHA256.Create();\n',
     "pwd.py": 'password_hash = bcrypt.hashpw(pw, bcrypt.gensalt())\n',
+    "ssrf.java": 'URL u = new URL("https://api.example.com/items");\n',
+    "redir.java": 'response.sendRedirect("/dashboard");\n',
+    "loginj.py": 'logging.info("user %s logged in", user_id)\n',
+    "xpath.java": 'nodes = xp.evaluate("//user", doc);\n',
+    "iv.java": 'var iv = new IvParameterSpec(secureRandomBytes);\n',
+    "rsa.py": 'key = rsa.generate_private_key(public_exponent=65537, key_size=4096)\n',
+    "verify.java": 'conn.setHostnameVerifier(strictVerifier);\n',
+    "mass.rb": 'user.update(user_params)\n',
+    "proto.js": 'obj[safeKey] = value\n',
+    "timing.py": 'if token == None:\n    pass\n',
     "main.tf": (
         'acl = "private"\n'
         'storage_encrypted = true\n'
@@ -73,7 +93,7 @@ CLEAN = {
     ),
 }
 
-NEW_RULES = {f"RF-SAST-{n}" for n in range(100, 111)} | {f"RF-IAC-{n}" for n in (100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112)}
+NEW_RULES = {f"RF-SAST-{n}" for n in range(100, 121)} | {f"RF-IAC-{n}" for n in (100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112)}
 
 
 def test_every_new_rule_fires(tmp_path):

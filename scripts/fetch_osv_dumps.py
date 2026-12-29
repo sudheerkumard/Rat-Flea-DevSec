@@ -19,7 +19,12 @@ import urllib.request
 import zipfile
 
 BASE = "https://osv-vulnerabilities.storage.googleapis.com"
-ECOSYSTEMS = ["npm", "PyPI", "Maven", "NuGet", "Go", "Packagist", "RubyGems", "crates.io", "Hex", "Pub"]
+# One per application-package ecosystem the SBOM scanner can match (ratflea_engine.vulndb.OSV_ECO). The OSV
+# dumps aggregate the upstream databases for each — RubySec (RubyGems), the Go vuln DB (Go), FriendsOfPHP /
+# Packagist, PyPA (PyPI), RustSec (crates.io) and the rest — so this single source feeds every ecosystem the
+# scanner understands. A missing dump for any one ecosystem is reported and skipped (see --strict).
+ECOSYSTEMS = ["npm", "PyPI", "Maven", "NuGet", "Go", "Packagist", "RubyGems", "crates.io", "Hex", "Pub",
+              "CocoaPods", "CRAN", "Hackage", "SwiftURL", "Bitnami"]
 
 
 def _download(url: str, dest: str, tries: int = 4) -> None:
