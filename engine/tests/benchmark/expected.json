@@ -1,615 +1,630 @@
 {
- "_note": "Every finding RAT Flea DevSec must report on this corpus (rule, file, line). Anything missing is a false negative, anything extra is a false positive; both fail CI. Review each change by hand before updating this file.",
- "expected": [
-  {
-   "rule": "RF-AI-030",
-   "file": ".claude/settings.json",
-   "line": 5
-  },
-  {
-   "rule": "RF-AI-030",
-   "file": ".gemini/settings.json",
-   "line": 2
-  },
-  {
-   "rule": "RF-AI-031",
-   "file": ".github/workflows/agent.yml",
-   "line": 11
-  },
-  {
-   "rule": "RF-CICD-003",
-   "file": ".github/workflows/agent.yml",
-   "line": 11
-  },
-  {
-   "rule": "RF-CICD-004",
-   "file": ".github/workflows/deploy.yml",
-   "line": 1
-  },
-  {
-   "rule": "RF-CD-008",
-   "file": ".github/workflows/deploy.yml",
-   "line": 4
-  },
-  {
-   "rule": "RF-CD-009",
-   "file": ".github/workflows/deploy.yml",
-   "line": 4
-  },
-  {
-   "rule": "RF-CD-011",
-   "file": ".github/workflows/deploy.yml",
-   "line": 4
-  },
-  {
-   "rule": "RF-CD-014",
-   "file": ".github/workflows/deploy.yml",
-   "line": 4
-  },
-  {
-   "rule": "RF-CD-010",
-   "file": ".github/workflows/deploy.yml",
-   "line": 8
-  },
-  {
-   "rule": "RF-CD-009",
-   "file": ".github/workflows/deploy.yml",
-   "line": 9
-  },
-  {
-   "rule": "RF-CD-011",
-   "file": ".github/workflows/deploy.yml",
-   "line": 9
-  },
-  {
-   "rule": "RF-CICD-019",
-   "file": ".github/workflows/pr-target.yml",
-   "line": 5
-  },
-  {
-   "rule": "RF-CICD-016",
-   "file": ".github/workflows/pr-target.yml",
-   "line": 11
-  },
-  {
-   "rule": "RF-CICD-018",
-   "file": ".github/workflows/release.yml",
-   "line": 8
-  },
-  {
-   "rule": "RF-CICD-015",
-   "file": ".github/workflows/release.yml",
-   "line": 14
-  },
-  {
-   "rule": "RF-CICD-021",
-   "file": ".github/workflows/release.yml",
-   "line": 17
-  },
-  {
-   "rule": "RF-CICD-013",
-   "file": ".github/workflows/release.yml",
-   "line": 22
-  },
-  {
-   "rule": "RF-CICD-014",
-   "file": ".github/workflows/release.yml",
-   "line": 36
-  },
-  {
-   "rule": "RF-SUP-010",
-   "file": ".github/workflows/shai-hulud-workflow.yml",
-   "line": 1
-  },
-  {
-   "rule": "RF-SUP-010",
-   "file": ".github/workflows/shai-hulud-workflow.yml",
-   "line": 8
-  },
-  {
-   "rule": "RF-CICD-003",
-   "file": ".github/workflows/triage.yml",
-   "line": 9
-  },
-  {
-   "rule": "RF-CICD-001",
-   "file": ".github/workflows/triage.yml",
-   "line": 10
-  },
-  {
-   "rule": "RF-CICD-020",
-   "file": ".github/workflows/wf-run.yml",
-   "line": 13
-  },
-  {
-   "rule": "RF-CICD-017",
-   "file": ".github/workflows/wf-run.yml",
-   "line": 17
-  },
-  {
-   "rule": "RF-AI-023",
-   "file": ".vscode/mcp.json",
-   "line": 5
-  },
-  {
-   "rule": "RF-AI-033",
-   "file": ".vscode/mcp.json",
-   "line": 5
-  },
-  {
-   "rule": "RF-SEC-002",
-   "file": ".vscode/mcp.json",
-   "line": 6
-  },
-  {
-   "rule": "RF-AI-026",
-   "file": ".vscode/mcp.json",
-   "line": 8
-  },
-  {
-   "rule": "RF-AI-028",
-   "file": "AGENTS.md",
-   "line": 4
-  },
-  {
-   "rule": "RF-AI-029",
-   "file": "AGENTS.md",
-   "line": 5
-  },
-  {
-   "rule": "RF-IAC-010",
-   "file": "Dockerfile",
-   "line": 1
-  },
-  {
-   "rule": "RF-IAC-011",
-   "file": "Dockerfile",
-   "line": 1
-  },
-  {
-   "rule": "RF-IAC-012",
-   "file": "Dockerfile",
-   "line": 1
-  },
-  {
-   "rule": "RF-IAC-013",
-   "file": "Dockerfile",
-   "line": 2
-  },
-  {
-   "rule": "RF-IAC-016",
-   "file": "Dockerfile",
-   "line": 3
-  },
-  {
-   "rule": "RF-AI-006",
-   "file": "ai/assistant.py",
-   "line": 14
-  },
-  {
-   "rule": "RF-AI-008",
-   "file": "ai/assistant.py",
-   "line": 20
-  },
-  {
-   "rule": "RF-AI-009",
-   "file": "ai/assistant.py",
-   "line": 25
-  },
-  {
-   "rule": "RF-AI-013",
-   "file": "ai/assistant.py",
-   "line": 30
-  },
-  {
-   "rule": "RF-AI-011",
-   "file": "ai/assistant.py",
-   "line": 34
-  },
-  {
-   "rule": "RF-AI-016",
-   "file": "ai/assistant.py",
-   "line": 39
-  },
-  {
-   "rule": "RF-AI-020",
-   "file": "ai/assistant.py",
-   "line": 43
-  },
-  {
-   "rule": "RF-AI-018",
-   "file": "ai/assistant.py",
-   "line": 47
-  },
-  {
-   "rule": "RF-AI-010",
-   "file": "ai/chat.ts",
-   "line": 3
-  },
-  {
-   "rule": "RF-AI-014",
-   "file": "ai/chat.ts",
-   "line": 7
-  },
-  {
-   "rule": "CVE-2020-14343",
-   "file": "app/requirements.txt",
-   "line": null
-  },
-  {
-   "rule": "CVE-2024-42005",
-   "file": "app/requirements.txt",
-   "line": null
-  },
-  {
-   "rule": "RF-EOL-001",
-   "file": "app/requirements.txt",
-   "line": null
-  },
-  {
-   "rule": "RF-SAST-001",
-   "file": "app/service.py",
-   "line": 8
-  },
-  {
-   "rule": "RF-SAST-003",
-   "file": "app/service.py",
-   "line": 13
-  },
-  {
-   "rule": "RF-SAST-004",
-   "file": "app/service.py",
-   "line": 18
-  },
-  {
-   "rule": "RF-SAST-010",
-   "file": "app/service.py",
-   "line": 19
-  },
-  {
-   "rule": "RF-SAST-006",
-   "file": "app/service.py",
-   "line": 29
-  },
-  {
-   "rule": "RF-SAST-005",
-   "file": "app/service.py",
-   "line": 34
-  },
-  {
-   "rule": "RF-SAST-009",
-   "file": "app/service.py",
-   "line": 42
-  },
-  {
-   "rule": "RF-SAST-014",
-   "file": "app/service.py",
-   "line": 50
-  },
-  {
-   "rule": "RF-SAST-013",
-   "file": "app/service.py",
-   "line": 55
-  },
-  {
-   "rule": "RF-CD-012",
-   "file": "buildspec.yml",
-   "line": 3
-  },
-  {
-   "rule": "RF-CD-007",
-   "file": "chart/values.yaml",
-   "line": 2
-  },
-  {
-   "rule": "RF-SEC-011",
-   "file": "config/users.yaml",
-   "line": 2
-  },
-  {
-   "rule": "RF-SEC-001",
-   "file": "config/users.yaml",
-   "line": 8
-  },
-  {
-   "rule": "RF-IAC-032",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-IAC-034",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-IAC-035",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-IAC-036",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-IAC-037",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-IAC-038",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-IAC-030",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 7
-  },
-  {
-   "rule": "RF-IAC-039",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 10
-  },
-  {
-   "rule": "RF-IAC-033",
-   "file": "deploy/k8s/workloads.yaml",
-   "line": 11
-  },
-  {
-   "rule": "RF-IAC-020",
-   "file": "docker-compose.yml",
-   "line": 2
-  },
-  {
-   "rule": "RF-IAC-026",
-   "file": "docker-compose.yml",
-   "line": 6
-  },
-  {
-   "rule": "RF-IAC-021",
-   "file": "docker-compose.yml",
-   "line": 11
-  },
-  {
-   "rule": "RF-IAC-025",
-   "file": "docker-compose.yml",
-   "line": 14
-  },
-  {
-   "rule": "RF-CD-001",
-   "file": "gitops/argo.yaml",
-   "line": 5
-  },
-  {
-   "rule": "RF-CD-003",
-   "file": "gitops/argo.yaml",
-   "line": 12
-  },
-  {
-   "rule": "RF-CD-002",
-   "file": "gitops/argo.yaml",
-   "line": 13
-  },
-  {
-   "rule": "RF-CD-004",
-   "file": "gitops/flux.yaml",
-   "line": 3
-  },
-  {
-   "rule": "RF-CD-005",
-   "file": "gitops/flux.yaml",
-   "line": 10
-  },
-  {
-   "rule": "RF-CD-006",
-   "file": "gitops/flux.yaml",
-   "line": 11
-  },
-  {
-   "rule": "RF-CD-007",
-   "file": "gitops/flux.yaml",
-   "line": 11
-  },
-  {
-   "rule": "RF-SAST-021",
-   "file": "polyglot/Orders.java",
-   "line": 9
-  },
-  {
-   "rule": "RF-SAST-022",
-   "file": "polyglot/Orders.java",
-   "line": 15
-  },
-  {
-   "rule": "RF-SAST-023",
-   "file": "polyglot/Orders.java",
-   "line": 19
-  },
-  {
-   "rule": "RF-SAST-024",
-   "file": "polyglot/Orders.java",
-   "line": 22
-  },
-  {
-   "rule": "RF-SAST-031",
-   "file": "polyglot/Payments.cs",
-   "line": 8
-  },
-  {
-   "rule": "RF-SAST-032",
-   "file": "polyglot/Payments.cs",
-   "line": 12
-  },
-  {
-   "rule": "RF-SAST-033",
-   "file": "polyglot/Payments.cs",
-   "line": 14
-  },
-  {
-   "rule": "RF-SAST-034",
-   "file": "polyglot/Payments.cs",
-   "line": 17
-  },
-  {
-   "rule": "RF-SAST-035",
-   "file": "polyglot/search.php",
-   "line": 3
-  },
-  {
-   "rule": "RF-SAST-036",
-   "file": "polyglot/search.php",
-   "line": 5
-  },
-  {
-   "rule": "RF-SAST-037",
-   "file": "polyglot/search.php",
-   "line": 6
-  },
-  {
-   "rule": "RF-SAST-038",
-   "file": "polyglot/search.php",
-   "line": 7
-  },
-  {
-   "rule": "RF-SAST-027",
-   "file": "polyglot/store.go",
-   "line": 13
-  },
-  {
-   "rule": "RF-SAST-028",
-   "file": "polyglot/store.go",
-   "line": 18
-  },
-  {
-   "rule": "RF-SAST-029",
-   "file": "polyglot/store.go",
-   "line": 22
-  },
-  {
-   "rule": "RF-SAST-030",
-   "file": "polyglot/store.go",
-   "line": 25
-  },
-  {
-   "rule": "RF-SAST-039",
-   "file": "polyglot/users_controller.rb",
-   "line": 3
-  },
-  {
-   "rule": "RF-SAST-040",
-   "file": "polyglot/users_controller.rb",
-   "line": 5
-  },
-  {
-   "rule": "RF-AI-032",
-   "file": "scripts/agent.sh",
-   "line": 3
-  },
-  {
-   "rule": "RF-SUP-001",
-   "file": "supply/package-lock.json",
-   "line": null
-  },
-  {
-   "rule": "RF-SUP-007",
-   "file": "supply/package-lock.json",
-   "line": null
-  },
-  {
-   "rule": "RF-SUP-002",
-   "file": "supply/package.json",
-   "line": null
-  },
-  {
-   "rule": "RF-SUP-009",
-   "file": "supply/package.json",
-   "line": 5
-  },
-  {
-   "rule": "RF-SUP-006",
-   "file": "supply/package.json",
-   "line": 13
-  },
-  {
-   "rule": "RF-SUP-004",
-   "file": "supply/requirements-internal.txt",
-   "line": 2
-  },
-  {
-   "rule": "RF-SUP-006",
-   "file": "supply/requirements-internal.txt",
-   "line": 5
-  },
-  {
-   "rule": "RF-SAST-007",
-   "file": "web/app.js",
-   "line": 4
-  },
-  {
-   "rule": "RF-SAST-017",
-   "file": "web/app.js",
-   "line": 8
-  },
-  {
-   "rule": "RF-SAST-018",
-   "file": "web/app.js",
-   "line": 9
-  },
-  {
-   "rule": "RF-SAST-056",
-   "file": "polyglot/numeric_check.py",
-   "line": 6
-  },
-  {
-   "rule": "RF-SAST-057",
-   "file": "polyglot/numeric_check.py",
-   "line": 11
-  },
-  {
-   "rule": "RF-SAST-058",
-   "file": "polyglot/numeric_check.py",
-   "line": 15
-  },
-  {
-   "rule": "RF-SAST-059",
-   "file": "polyglot/numeric_check.py",
-   "line": 19
-  },
-  {
-   "rule": "RF-SAST-060",
-   "file": "polyglot/numeric_check.c",
-   "line": 4
-  },
-  {
-   "rule": "ratflea.taint.php.sql",
-   "file": "polyglot/search.php",
-   "line": 3
-  },
-  {
-   "rule": "ratflea.taint.php.cmd",
-   "file": "polyglot/search.php",
-   "line": 5
-  },
-  {
-   "rule": "ratflea.taint.php.code",
-   "file": "polyglot/search.php",
-   "line": 6
-  },
-  {
-   "rule": "ratflea.taint.php.path",
-   "file": "polyglot/search.php",
-   "line": 7
-  },
-  {
-   "rule": "ratflea.taint.ruby.sql",
-   "file": "polyglot/users_controller.rb",
-   "line": 3
-  },
-  {
-   "rule": "ratflea.taint.ruby.cmd",
-   "file": "polyglot/users_controller.rb",
-   "line": 5
-  }
- ]
+  "_note": "Every finding RAT Flea DevSec must report on this corpus (rule, file, line). Anything missing is a false negative, anything extra is a false positive; both fail CI. Review each change by hand before updating this file.",
+  "expected": [
+    {
+      "rule": "RF-AI-030",
+      "file": ".claude/settings.json",
+      "line": 5
+    },
+    {
+      "rule": "RF-AI-030",
+      "file": ".gemini/settings.json",
+      "line": 2
+    },
+    {
+      "rule": "RF-AI-031",
+      "file": ".github/workflows/agent.yml",
+      "line": 11
+    },
+    {
+      "rule": "RF-CICD-003",
+      "file": ".github/workflows/agent.yml",
+      "line": 11
+    },
+    {
+      "rule": "RF-CICD-004",
+      "file": ".github/workflows/deploy.yml",
+      "line": 1
+    },
+    {
+      "rule": "RF-CD-008",
+      "file": ".github/workflows/deploy.yml",
+      "line": 4
+    },
+    {
+      "rule": "RF-CD-009",
+      "file": ".github/workflows/deploy.yml",
+      "line": 4
+    },
+    {
+      "rule": "RF-CD-011",
+      "file": ".github/workflows/deploy.yml",
+      "line": 4
+    },
+    {
+      "rule": "RF-CD-014",
+      "file": ".github/workflows/deploy.yml",
+      "line": 4
+    },
+    {
+      "rule": "RF-CD-010",
+      "file": ".github/workflows/deploy.yml",
+      "line": 8
+    },
+    {
+      "rule": "RF-CD-009",
+      "file": ".github/workflows/deploy.yml",
+      "line": 9
+    },
+    {
+      "rule": "RF-CD-011",
+      "file": ".github/workflows/deploy.yml",
+      "line": 9
+    },
+    {
+      "rule": "RF-CICD-019",
+      "file": ".github/workflows/pr-target.yml",
+      "line": 5
+    },
+    {
+      "rule": "RF-CICD-016",
+      "file": ".github/workflows/pr-target.yml",
+      "line": 11
+    },
+    {
+      "rule": "RF-CICD-018",
+      "file": ".github/workflows/release.yml",
+      "line": 8
+    },
+    {
+      "rule": "RF-CICD-015",
+      "file": ".github/workflows/release.yml",
+      "line": 14
+    },
+    {
+      "rule": "RF-CICD-021",
+      "file": ".github/workflows/release.yml",
+      "line": 17
+    },
+    {
+      "rule": "RF-CICD-013",
+      "file": ".github/workflows/release.yml",
+      "line": 22
+    },
+    {
+      "rule": "RF-CICD-014",
+      "file": ".github/workflows/release.yml",
+      "line": 36
+    },
+    {
+      "rule": "RF-SUP-010",
+      "file": ".github/workflows/shai-hulud-workflow.yml",
+      "line": 1
+    },
+    {
+      "rule": "RF-SUP-010",
+      "file": ".github/workflows/shai-hulud-workflow.yml",
+      "line": 8
+    },
+    {
+      "rule": "RF-CICD-003",
+      "file": ".github/workflows/triage.yml",
+      "line": 9
+    },
+    {
+      "rule": "RF-CICD-001",
+      "file": ".github/workflows/triage.yml",
+      "line": 10
+    },
+    {
+      "rule": "RF-CICD-020",
+      "file": ".github/workflows/wf-run.yml",
+      "line": 13
+    },
+    {
+      "rule": "RF-CICD-017",
+      "file": ".github/workflows/wf-run.yml",
+      "line": 17
+    },
+    {
+      "rule": "RF-AI-023",
+      "file": ".vscode/mcp.json",
+      "line": 5
+    },
+    {
+      "rule": "RF-AI-033",
+      "file": ".vscode/mcp.json",
+      "line": 5
+    },
+    {
+      "rule": "RF-SEC-002",
+      "file": ".vscode/mcp.json",
+      "line": 6
+    },
+    {
+      "rule": "RF-AI-026",
+      "file": ".vscode/mcp.json",
+      "line": 8
+    },
+    {
+      "rule": "RF-AI-028",
+      "file": "AGENTS.md",
+      "line": 4
+    },
+    {
+      "rule": "RF-AI-029",
+      "file": "AGENTS.md",
+      "line": 5
+    },
+    {
+      "rule": "RF-IAC-010",
+      "file": "Dockerfile",
+      "line": 1
+    },
+    {
+      "rule": "RF-IAC-011",
+      "file": "Dockerfile",
+      "line": 1
+    },
+    {
+      "rule": "RF-IAC-012",
+      "file": "Dockerfile",
+      "line": 1
+    },
+    {
+      "rule": "RF-IAC-013",
+      "file": "Dockerfile",
+      "line": 2
+    },
+    {
+      "rule": "RF-IAC-016",
+      "file": "Dockerfile",
+      "line": 3
+    },
+    {
+      "rule": "RF-AI-006",
+      "file": "ai/assistant.py",
+      "line": 14
+    },
+    {
+      "rule": "RF-AI-008",
+      "file": "ai/assistant.py",
+      "line": 20
+    },
+    {
+      "rule": "RF-AI-009",
+      "file": "ai/assistant.py",
+      "line": 25
+    },
+    {
+      "rule": "RF-AI-013",
+      "file": "ai/assistant.py",
+      "line": 30
+    },
+    {
+      "rule": "RF-AI-011",
+      "file": "ai/assistant.py",
+      "line": 34
+    },
+    {
+      "rule": "RF-AI-016",
+      "file": "ai/assistant.py",
+      "line": 39
+    },
+    {
+      "rule": "RF-AI-020",
+      "file": "ai/assistant.py",
+      "line": 43
+    },
+    {
+      "rule": "RF-AI-018",
+      "file": "ai/assistant.py",
+      "line": 47
+    },
+    {
+      "rule": "RF-AI-010",
+      "file": "ai/chat.ts",
+      "line": 3
+    },
+    {
+      "rule": "RF-AI-014",
+      "file": "ai/chat.ts",
+      "line": 7
+    },
+    {
+      "rule": "CVE-2020-14343",
+      "file": "app/requirements.txt",
+      "line": null
+    },
+    {
+      "rule": "CVE-2024-42005",
+      "file": "app/requirements.txt",
+      "line": null
+    },
+    {
+      "rule": "RF-EOL-001",
+      "file": "app/requirements.txt",
+      "line": null
+    },
+    {
+      "rule": "RF-SAST-001",
+      "file": "app/service.py",
+      "line": 8
+    },
+    {
+      "rule": "RF-SAST-003",
+      "file": "app/service.py",
+      "line": 13
+    },
+    {
+      "rule": "RF-SAST-004",
+      "file": "app/service.py",
+      "line": 18
+    },
+    {
+      "rule": "RF-SAST-010",
+      "file": "app/service.py",
+      "line": 19
+    },
+    {
+      "rule": "RF-SAST-006",
+      "file": "app/service.py",
+      "line": 29
+    },
+    {
+      "rule": "RF-SAST-005",
+      "file": "app/service.py",
+      "line": 34
+    },
+    {
+      "rule": "RF-SAST-009",
+      "file": "app/service.py",
+      "line": 42
+    },
+    {
+      "rule": "RF-SAST-014",
+      "file": "app/service.py",
+      "line": 50
+    },
+    {
+      "rule": "RF-SAST-013",
+      "file": "app/service.py",
+      "line": 55
+    },
+    {
+      "rule": "RF-CD-012",
+      "file": "buildspec.yml",
+      "line": 3
+    },
+    {
+      "rule": "RF-CD-007",
+      "file": "chart/values.yaml",
+      "line": 2
+    },
+    {
+      "rule": "RF-SEC-011",
+      "file": "config/users.yaml",
+      "line": 2
+    },
+    {
+      "rule": "RF-SEC-001",
+      "file": "config/users.yaml",
+      "line": 8
+    },
+    {
+      "rule": "RF-IAC-032",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-IAC-034",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-IAC-035",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-IAC-036",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-IAC-037",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-IAC-038",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-IAC-030",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 7
+    },
+    {
+      "rule": "RF-IAC-039",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 10
+    },
+    {
+      "rule": "RF-IAC-033",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 11
+    },
+    {
+      "rule": "RF-IAC-020",
+      "file": "docker-compose.yml",
+      "line": 2
+    },
+    {
+      "rule": "RF-IAC-026",
+      "file": "docker-compose.yml",
+      "line": 6
+    },
+    {
+      "rule": "RF-IAC-021",
+      "file": "docker-compose.yml",
+      "line": 11
+    },
+    {
+      "rule": "RF-IAC-025",
+      "file": "docker-compose.yml",
+      "line": 14
+    },
+    {
+      "rule": "RF-CD-001",
+      "file": "gitops/argo.yaml",
+      "line": 5
+    },
+    {
+      "rule": "RF-CD-003",
+      "file": "gitops/argo.yaml",
+      "line": 12
+    },
+    {
+      "rule": "RF-CD-002",
+      "file": "gitops/argo.yaml",
+      "line": 13
+    },
+    {
+      "rule": "RF-CD-004",
+      "file": "gitops/flux.yaml",
+      "line": 3
+    },
+    {
+      "rule": "RF-CD-005",
+      "file": "gitops/flux.yaml",
+      "line": 10
+    },
+    {
+      "rule": "RF-CD-006",
+      "file": "gitops/flux.yaml",
+      "line": 11
+    },
+    {
+      "rule": "RF-CD-007",
+      "file": "gitops/flux.yaml",
+      "line": 11
+    },
+    {
+      "rule": "RF-SAST-021",
+      "file": "polyglot/Orders.java",
+      "line": 9
+    },
+    {
+      "rule": "RF-SAST-022",
+      "file": "polyglot/Orders.java",
+      "line": 15
+    },
+    {
+      "rule": "RF-SAST-023",
+      "file": "polyglot/Orders.java",
+      "line": 19
+    },
+    {
+      "rule": "RF-SAST-024",
+      "file": "polyglot/Orders.java",
+      "line": 22
+    },
+    {
+      "rule": "RF-SAST-031",
+      "file": "polyglot/Payments.cs",
+      "line": 8
+    },
+    {
+      "rule": "RF-SAST-032",
+      "file": "polyglot/Payments.cs",
+      "line": 12
+    },
+    {
+      "rule": "RF-SAST-033",
+      "file": "polyglot/Payments.cs",
+      "line": 14
+    },
+    {
+      "rule": "RF-SAST-034",
+      "file": "polyglot/Payments.cs",
+      "line": 17
+    },
+    {
+      "rule": "RF-SAST-035",
+      "file": "polyglot/search.php",
+      "line": 3
+    },
+    {
+      "rule": "RF-SAST-036",
+      "file": "polyglot/search.php",
+      "line": 5
+    },
+    {
+      "rule": "RF-SAST-037",
+      "file": "polyglot/search.php",
+      "line": 6
+    },
+    {
+      "rule": "RF-SAST-038",
+      "file": "polyglot/search.php",
+      "line": 7
+    },
+    {
+      "rule": "RF-SAST-027",
+      "file": "polyglot/store.go",
+      "line": 13
+    },
+    {
+      "rule": "RF-SAST-028",
+      "file": "polyglot/store.go",
+      "line": 18
+    },
+    {
+      "rule": "RF-SAST-029",
+      "file": "polyglot/store.go",
+      "line": 22
+    },
+    {
+      "rule": "RF-SAST-030",
+      "file": "polyglot/store.go",
+      "line": 25
+    },
+    {
+      "rule": "RF-SAST-039",
+      "file": "polyglot/users_controller.rb",
+      "line": 3
+    },
+    {
+      "rule": "RF-SAST-040",
+      "file": "polyglot/users_controller.rb",
+      "line": 5
+    },
+    {
+      "rule": "RF-AI-032",
+      "file": "scripts/agent.sh",
+      "line": 3
+    },
+    {
+      "rule": "RF-SUP-001",
+      "file": "supply/package-lock.json",
+      "line": null
+    },
+    {
+      "rule": "RF-SUP-007",
+      "file": "supply/package-lock.json",
+      "line": null
+    },
+    {
+      "rule": "RF-SUP-002",
+      "file": "supply/package.json",
+      "line": null
+    },
+    {
+      "rule": "RF-SUP-009",
+      "file": "supply/package.json",
+      "line": 5
+    },
+    {
+      "rule": "RF-SUP-006",
+      "file": "supply/package.json",
+      "line": 13
+    },
+    {
+      "rule": "RF-SUP-004",
+      "file": "supply/requirements-internal.txt",
+      "line": 2
+    },
+    {
+      "rule": "RF-SUP-006",
+      "file": "supply/requirements-internal.txt",
+      "line": 5
+    },
+    {
+      "rule": "RF-SAST-007",
+      "file": "web/app.js",
+      "line": 4
+    },
+    {
+      "rule": "RF-SAST-017",
+      "file": "web/app.js",
+      "line": 8
+    },
+    {
+      "rule": "RF-SAST-018",
+      "file": "web/app.js",
+      "line": 9
+    },
+    {
+      "rule": "RF-SAST-056",
+      "file": "polyglot/numeric_check.py",
+      "line": 6
+    },
+    {
+      "rule": "RF-SAST-057",
+      "file": "polyglot/numeric_check.py",
+      "line": 11
+    },
+    {
+      "rule": "RF-SAST-058",
+      "file": "polyglot/numeric_check.py",
+      "line": 15
+    },
+    {
+      "rule": "RF-SAST-059",
+      "file": "polyglot/numeric_check.py",
+      "line": 19
+    },
+    {
+      "rule": "RF-SAST-060",
+      "file": "polyglot/numeric_check.c",
+      "line": 4
+    },
+    {
+      "rule": "ratflea.taint.php.sql",
+      "file": "polyglot/search.php",
+      "line": 3
+    },
+    {
+      "rule": "ratflea.taint.php.cmd",
+      "file": "polyglot/search.php",
+      "line": 5
+    },
+    {
+      "rule": "ratflea.taint.php.code",
+      "file": "polyglot/search.php",
+      "line": 6
+    },
+    {
+      "rule": "ratflea.taint.php.path",
+      "file": "polyglot/search.php",
+      "line": 7
+    },
+    {
+      "rule": "ratflea.taint.ruby.sql",
+      "file": "polyglot/users_controller.rb",
+      "line": 3
+    },
+    {
+      "rule": "ratflea.taint.ruby.cmd",
+      "file": "polyglot/users_controller.rb",
+      "line": 5
+    },
+    {
+      "rule": "RF-IAC-107",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 11
+    },
+    {
+      "rule": "RF-IAC-107",
+      "file": "docker-compose.yml",
+      "line": 4
+    },
+    {
+      "rule": "RF-IAC-109",
+      "file": "deploy/k8s/workloads.yaml",
+      "line": 7
+    }
+  ]
 }

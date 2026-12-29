@@ -106,12 +106,39 @@ SAST = [
     ("RF-MED-001", r"""(?i)(dicom|pacs|mllp|hl7|fhir)\w*.{0,40}(tls|ssl|secure|https)\s*[=:]\s*(0|false|off|no|none|disabled)""", "Healthcare protocol (DICOM/HL7/FHIR) with transport security disabled", "high", "CWE-319", (".cfg", ".conf", ".ini", ".xml", ".json", ".yaml", ".yml", ".properties", ".py", ".java", ".cs", ".js", ".ts")),
     ("RF-MED-002", r"""(?i)(fhir|dicom|hl7|pacs)\w*.{0,40}(auth\w*|require[_-]?auth|security)\s*[=:]\s*(0|false|off|no|none|disabled|anonymous)""", "Healthcare endpoint (FHIR/DICOM/HL7) allows unauthenticated access", "high", "CWE-306", (".cfg", ".conf", ".ini", ".xml", ".json", ".yaml", ".yml", ".properties", ".py", ".java", ".cs", ".js", ".ts")),
     ("RF-MED-003", r"""(?i)(log(ger|ging)?|print|console\.(log|info|debug)|println)\b.{0,40}\b(ssn|mrn|patient[_-]?(name|id|dob)|date[_-]?of[_-]?birth|diagnosis|icd[_-]?10|phi|medical[_-]?record[_-]?(number|no))\b""", "Protected health information (PHI) written to logs", "high", "CWE-532", (".py", ".js", ".ts", ".java", ".go", ".rb", ".php", ".cs")),
+
+    # --- Expanded coverage: CWEs and language/ecosystem combinations the base rules did not yet reach ---
+    ("RF-SAST-100", r"""(?i)\b(set_?cookie|cookie|res\.cookie|addCookie|HttpCookie)\b[^;\n]{0,90}\bsecure\s*[=:]\s*(false|0)\b""", "Cookie set without the Secure flag", "medium", "CWE-614", (".js", ".ts", ".jsx", ".tsx", ".py", ".php", ".java", ".go", ".cs", ".rb")),
+    ("RF-SAST-101", r"""(?i)\b(set_?cookie|cookie|res\.cookie|addCookie|HttpCookie)\b[^;\n]{0,90}\bhttp_?only\s*[=:]\s*(false|0)\b""", "Cookie set without the HttpOnly flag", "medium", "CWE-1004", (".js", ".ts", ".jsx", ".tsx", ".py", ".php", ".java", ".go", ".cs", ".rb")),
+    ("RF-SAST-102", r"""(?i)\.printStackTrace\s*\(|display_errors["']?\s*,\s*["']?(1|on|true)\b""", "Error detail or stack trace exposed to the user", "medium", "CWE-209", (".java", ".php", ".ini")),
+    ("RF-SAST-103", r"""(?i)\$where\s*:|\$function\s*:|\.find\s*\(\s*\{[^}]*\b(req|request)\.(query|params|body|args)\b""", "NoSQL injection (query built from request data)", "high", "CWE-943", (".js", ".ts", ".jsx", ".tsx", ".py")),
+    ("RF-SAST-104", r"""(?i)render_template_string\s*\(""", "Server-side template injection (render_template_string)", "high", "CWE-1336", (".py",)),
+    ("RF-SAST-105", r"""(?i)Class\.forName\s*\(\s*[^)]*(request\.getParameter|\+)|getattr\s*\(\s*[^)]*\brequest\.|\.constantize\b|\bsend\s*\(\s*params\b""", "Unsafe reflection from user input", "high", "CWE-470", (".java", ".py", ".rb")),
+    ("RF-SAST-106", r"""(?i)\bchmod\s*\(\s*[^)]*0o?777\b|FileMode\s*\(\s*0o?777|\.chmod\s*\(\s*0?0?777\b""", "World-writable file permissions (0777)", "medium", "CWE-732", (".py", ".go", ".rb", ".js", ".ts", ".sh", ".bash")),
+    ("RF-SAST-107", r"""(?i)\b(axios|fetch|got|http|https)\b[.\w]*\s*\(\s*[^)]*\b(req|request)\.(query|params|body|headers)\b""", "Server-side request forgery: HTTP client called with request-controlled URL", "high", "CWE-918", (".js", ".ts", ".jsx", ".tsx")),
+    ("RF-SAST-108", r"""(?i)(new\s+File|os\.Open|os\.ReadFile|ioutil\.ReadFile|fopen|file_get_contents|readfile|new\s+FileStream)\s*\(\s*[^)]*(request\.getParameter|r\.(URL|Form|FormValue|PostForm)|\$_(GET|POST|REQUEST)|Request\[|Request\.Query)""", "Path traversal: file path taken from request data", "high", "CWE-22", (".java", ".go", ".php", ".cs")),
+    ("RF-SAST-109", r"""(?i)(MD5|SHA1)\.Create\s*\(|new\s+(MD5|SHA1)CryptoServiceProvider""", "Weak hash algorithm (MD5/SHA-1)", "medium", "CWE-327", (".cs",)),
+    ("RF-SAST-110", r"""(?i)(password|passwd|pwd)[^;\n]{0,25}=\s*(hashlib\.(md5|sha1|sha256)|md5|sha1|createHash\s*\(\s*["'](md5|sha1))""", "Password hashed with a fast/weak algorithm (no key-stretching)", "high", "CWE-916", (".py", ".js", ".ts", ".php")),
 ]
 IAC = [   # line patterns for Terraform/Bicep/ARM; Dockerfile, Compose and Kubernetes are parsed in iac_checks
     ("RF-IAC-003", r"(?i)0\.0\.0\.0/0", "Network rule open to the internet (0.0.0.0/0)", "high", (".tf", ".bicep", ".yaml", ".yml", ".json")),
     ("RF-IAC-004", r"(?i)(enable_https_traffic_only|https_only|supportsHttpsTrafficOnly)\s*[=:]\s*false", "Storage/web app allows plain HTTP", "high", (".tf", ".bicep", ".json")),
     ("RF-IAC-005", r"(?i)(public_network_access_enabled|allow_blob_public_access|publicNetworkAccess)\s*[=:]\s*['\"]?(true|Enabled)", "PaaS resource reachable from public network", "high", (".tf", ".bicep", ".json")),
     ("RF-IAC-006", r"(?i)min_tls_version\s*=\s*\"?TLS1_[01]", "Outdated TLS minimum version", "medium", (".tf",)),
+    # --- Expanded coverage: cloud misconfiguration (Terraform/CloudFormation/ARM) and Kubernetes workload security ---
+    ("RF-IAC-100", r"""(?i)acl\s*=\s*["']public-read(-write)?["']""", "Storage bucket ACL grants public access", "high", (".tf", ".json", ".yaml", ".yml")),
+    ("RF-IAC-101", r"""(?i)\b(storage_encrypted|encrypted|encryption_enabled)\s*=\s*false\b""", "Resource encryption at rest disabled", "high", (".tf", ".bicep")),
+    ("RF-IAC-102", r"""(?i)\bpublicly_accessible\s*=\s*true\b""", "Database publicly accessible", "high", (".tf",)),
+    ("RF-IAC-103", r"""(?i)\bassociate_public_ip_address\s*=\s*true\b""", "Instance assigned a public IP address", "medium", (".tf",)),
+    ("RF-IAC-104", r"""(?i)["']?Action["']?\s*[=:]\s*["']\*["']""", "IAM policy grants all actions (*)", "high", (".tf", ".json", ".yaml", ".yml")),
+    ("RF-IAC-105", r"""(?i)["']?Principal["']?\s*[=:]\s*["']\*["']""", "IAM policy open to all principals (*)", "high", (".tf", ".json", ".yaml", ".yml")),
+    ("RF-IAC-106", r"""(?i)\b(enable_logging|logging_enabled|access_logs_enabled)\s*=\s*false\b""", "Audit/access logging disabled", "medium", (".tf", ".bicep")),
+    ("RF-IAC-107", r"""(?i)\bprivileged\s*[=:]\s*true\b""", "Privileged container", "high", (".yaml", ".yml", ".json")),
+    ("RF-IAC-108", r"""(?i)\brunAsNonRoot\s*[=:]\s*false\b""", "Container may run as root (runAsNonRoot false)", "medium", (".yaml", ".yml", ".json")),
+    ("RF-IAC-109", r"""(?i)\bhostNetwork\s*[=:]\s*true\b""", "Pod uses the host network namespace", "high", (".yaml", ".yml", ".json")),
+    ("RF-IAC-110", r"""(?i)\ballowPrivilegeEscalation\s*[=:]\s*true\b""", "Container allows privilege escalation", "high", (".yaml", ".yml", ".json")),
+    ("RF-IAC-111", r"""(?i)\bhttp_tokens\s*=\s*["']optional["']""", "EC2 instance metadata v1 (IMDSv1) allowed", "medium", (".tf",)),
+    ("RF-IAC-112", r"""(?i)\b(force_destroy|skip_final_snapshot)\s*=\s*true\b""", "Destructive setting (force destroy / no final snapshot)", "low", (".tf",)),
 ]
 AIBOM = [
     ("RF-AI-001", r"(?i)(from_pretrained|hf_hub_download)\(\s*['\"][\w\-]+/[\w\-.]+['\"](?![^)]*revision=)", "AI model pulled without pinned revision", "medium"),
