@@ -1128,6 +1128,13 @@ async function tmExport(fmt) {
 function tmRenderModel(m) {
   window._tmModel = m;
   const s = m.summary, order = Object.keys(STRIDE_META), design = m.grounded === false;
+  if (!(s.components || 0) && !(s.threats || 0)) {
+    const why = !design ? "No components were found in this repository's scan."
+      : (m.input && m.input.has_diagram && !m.input.model_used)
+        ? "The architecture diagram couldn't be read because no AI vision model is configured (or the model call failed), and the description was empty. Either set <code>RATFLEA_AI_PROVIDER</code>, <code>RATFLEA_AI_MODEL</code> (a vision-capable model) and <code>RATFLEA_AI_KEY_REF</code> and redeploy, then re-upload the diagram — or paste a text description (e.g. <i>Web app &rarr; API &rarr; Database; API &rarr; payment provider</i>), which builds a model without any AI."
+        : "No components could be identified. Add more detail to the description, or upload a clearer diagram with a vision model configured.";
+    return `<div class="card" style="margin-top:14px"><b>Nothing to model yet</b><p class="muted small" style="margin:6px 0 0">${why}</p></div>`;
+  }
   const cmap = Object.fromEntries((m.components || []).map(c => [c.id, c.name || c.id]));
   const nameOf = id => cmap[id] || TM_COMP_NAME[id] || id;
   const heat = order.map(k => { const [nm, clr] = STRIDE_META[k], v = s.by_stride[nm] || 0, mx = Math.max(1, ...Object.values(s.by_stride));
