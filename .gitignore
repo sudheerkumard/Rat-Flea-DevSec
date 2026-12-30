@@ -26,3 +26,9 @@ sales/whitepaper/RF-*/
 
 # laptop licence keys created by scripts/windows/start-enterprise.ps1 (never ship them in an image)
 backend/app/licensing_keys/nerve-local-*.pem
+
+# Pre-staged build binaries (see vendor/README.md) - keep README/.gitkeep, ignore binaries
+vendor/opengrep
+vendor/trivy
+vendor/trivy.tar.gz
+vendor/*.whl

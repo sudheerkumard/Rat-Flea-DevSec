@@ -24,6 +24,9 @@ ARG TRIVY_FROM_SOURCE=1
 ARG GOPROXY=https://proxy.golang.org,direct
 ARG TRIVY_SHA256=
 COPY config/certs/ /tmp/extra-ca/
+# Pre-staged binaries for restricted / air-gapped networks (see vendor/README.md): the build uses them instead of
+# reaching the internet when present. Downloads below retry before failing.
+COPY vendor/ /tmp/vendor/
 RUN for cert in /tmp/extra-ca/*.crt; do \
       [ -f "$cert" ] || continue; \
       printf '\n' >> /etc/ssl/certs/ca-certificates.crt; \
@@ -34,14 +37,18 @@ RUN for cert in /tmp/extra-ca/*.crt; do \
 RUN apk add --no-cache git ca-certificates curl tar \
  && if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod GOPROXY=${GOPROXY}
-RUN if [ "$TRIVY_FROM_SOURCE" = "1" ]; then \
+RUN if [ -f /tmp/vendor/trivy ]; then \
+      echo "trivy: using pre-staged binary from vendor/"; cp /tmp/vendor/trivy /usr/bin/trivy; \
+    elif [ -f /tmp/vendor/trivy.tar.gz ]; then \
+      echo "trivy: using pre-staged tarball from vendor/"; tar -xzf /tmp/vendor/trivy.tar.gz -C /usr/bin trivy; \
+    elif [ "$TRIVY_FROM_SOURCE" = "1" ]; then \
       git clone --depth 1 --branch "v${TRIVY_VERSION}" https://github.com/aquasecurity/trivy /src/trivy \
       && cd /src/trivy \
       && go get golang.org/x/net@latest golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/sys@latest github.com/klauspost/compress@latest \
       && go build -trimpath -ldflags "-s -w -X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}" -o /usr/bin/trivy ./cmd/trivy; \
     else \
       case "${TARGETARCH:-amd64}" in arm64) a="Linux-ARM64" ;; *) a="Linux-64bit" ;; esac; \
-      curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${a}.tar.gz" -o /tmp/trivy.tgz \
+      curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${a}.tar.gz" -o /tmp/trivy.tgz \
       && if [ -n "$TRIVY_SHA256" ]; then echo "${TRIVY_SHA256}  /tmp/trivy.tgz" | sha256sum -c -; else echo "WARNING: prebuilt Trivy binary is not checksum-verified (set TRIVY_SHA256 to pin it)"; fi \
       && tar -xzf /tmp/trivy.tgz -C /usr/bin trivy && rm /tmp/trivy.tgz; \
     fi \
@@ -55,6 +62,7 @@ ARG OPENGREP_SHA256_ARM64=d58d332649c347678431647661d83f151aa81a0871648228e16a57
 ARG CHECKOV_VERSION=3.4.11
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_CERT=/etc/ssl/certs/ca-certificates.crt
 COPY config/certs/ /tmp/extra-ca/
+COPY vendor/ /tmp/vendor/
 RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN case "${TARGETARCH:-amd64}" in \
@@ -62,11 +70,23 @@ RUN case "${TARGETARCH:-amd64}" in \
       arm64) asset=opengrep_manylinux_aarch64; sum="$OPENGREP_SHA256_ARM64" ;; \
       *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
- && python -c "import urllib.request,sys;urllib.request.urlretrieve(sys.argv[1], '/usr/local/bin/opengrep')" \
-      "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}" \
+ && if [ -f /tmp/vendor/opengrep ]; then \
+      echo "opengrep: using pre-staged binary from vendor/"; cp /tmp/vendor/opengrep /usr/local/bin/opengrep; \
+    else \
+      url="https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}"; \
+      ok=; for i in 1 2 3 4 5; do \
+        if python -c "import urllib.request,sys;urllib.request.urlretrieve(sys.argv[1], '/usr/local/bin/opengrep')" "$url"; then ok=1; break; fi; \
+        echo "opengrep: download attempt $i failed; retrying in $((i*8))s"; sleep $((i*8)); \
+      done; \
+      [ -n "$ok" ] || { echo "opengrep: all downloads failed. Pre-stage the binary as vendor/opengrep (see vendor/README.md)." >&2; exit 1; }; \
+    fi \
  && echo "${sum}  /usr/local/bin/opengrep" | sha256sum -c - \
  && chmod 0555 /usr/local/bin/opengrep
-RUN python -m venv /opt/checkov && /opt/checkov/bin/pip install "checkov==${CHECKOV_VERSION}" \
+RUN if ls /tmp/vendor/checkov*.whl >/dev/null 2>&1; then \
+      echo "checkov: installing from pre-staged wheelhouse in vendor/"; \
+      python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-index --find-links /tmp/vendor "checkov==${CHECKOV_VERSION}"; \
+    else \
+      python -m venv /opt/checkov && /opt/checkov/bin/pip install --retries 5 --timeout 60 "checkov==${CHECKOV_VERSION}"; fi \
  && /opt/checkov/bin/pip uninstall -y pip setuptools wheel \
  && find /opt/checkov -name '__pycache__' -prune -exec rm -rf {} +
 
@@ -109,8 +129,8 @@ RUN python -m venv /venv
 ARG EXTRA_REQUIREMENTS=""
 COPY backend/requirements.lock /tmp/requirements.lock
 COPY backend/requirements-cloud.lock /tmp/requirements-cloud.lock
-RUN if [ -n "$EXTRA_REQUIREMENTS" ]; then /venv/bin/pip install --require-hashes -r /tmp/requirements-cloud.lock; \
-    else /venv/bin/pip install --require-hashes -r /tmp/requirements.lock; fi \
+RUN if [ -n "$EXTRA_REQUIREMENTS" ]; then /venv/bin/pip install --retries 5 --timeout 60 --require-hashes -r /tmp/requirements-cloud.lock; \
+    else /venv/bin/pip install --retries 5 --timeout 60 --require-hashes -r /tmp/requirements.lock; fi \
  && /venv/bin/pip uninstall -y pip setuptools wheel \
  && find /venv -name '__pycache__' -prune -exec rm -rf {} +
 

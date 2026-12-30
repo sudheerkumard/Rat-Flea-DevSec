@@ -37,6 +37,8 @@ ARG OPENGREP_SHA256_ARM64=d58d332649c347678431647661d83f151aa81a0871648228e16a57
 ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt RATFLEA_CACHE_DIR=/tmp/ratflea-cache
 # Networks that inspect HTTPS: trust the company root certificates placed in config/certs (see its README)
 COPY config/certs/ /tmp/extra-ca/
+# Pre-staged binaries for restricted / air-gapped networks (see vendor/README.md); downloads below retry before failing.
+COPY vendor/ /tmp/vendor/
 RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
 # unsquashfs: unpack squashfs root filesystems inside firmware images
 RUN apt-get update && apt-get install -y --no-install-recommends squashfs-tools && rm -rf /var/lib/apt/lists/*
@@ -46,10 +48,21 @@ RUN case "${TARGETARCH:-amd64}" in \
       arm64) asset=opengrep_manylinux_aarch64; sum="$OPENGREP_SHA256_ARM64" ;; \
       *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
- && python -c "import urllib.request,sys;urllib.request.urlretrieve(sys.argv[1], '/usr/local/bin/opengrep')" \
-      "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}" \
+ && if [ -f /tmp/vendor/opengrep ]; then \
+      echo "opengrep: using pre-staged binary from vendor/"; cp /tmp/vendor/opengrep /usr/local/bin/opengrep; \
+    else \
+      url="https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}"; \
+      ok=; for i in 1 2 3 4 5; do \
+        if python -c "import urllib.request,sys;urllib.request.urlretrieve(sys.argv[1], '/usr/local/bin/opengrep')" "$url"; then ok=1; break; fi; \
+        echo "opengrep: download attempt $i failed; retrying in $((i*8))s"; sleep $((i*8)); \
+      done; \
+      [ -n "$ok" ] || { echo "opengrep: all downloads failed. Pre-stage the binary as vendor/opengrep (see vendor/README.md)." >&2; exit 1; }; \
+    fi \
  && echo "${sum}  /usr/local/bin/opengrep" | sha256sum -c - && chmod 0555 /usr/local/bin/opengrep
-RUN python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-cache-dir "checkov==3.4.11" \
+RUN if ls /tmp/vendor/checkov*.whl >/dev/null 2>&1; then \
+      python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-index --find-links /tmp/vendor "checkov==3.4.11"; \
+    else \
+      python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-cache-dir --retries 5 --timeout 60 "checkov==3.4.11"; fi \
  && ln -s /opt/checkov/bin/checkov /usr/local/bin/checkov && useradd -u 10001 -m ratflea
 COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
 COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
